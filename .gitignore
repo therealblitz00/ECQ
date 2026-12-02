@@ -13,3 +13,6 @@ data/sprint*/*prepared_balances*.csv
 # OS
 .DS_Store
 Thumbs.db
+
+# Executed drafts (the .py is the source)
+notebooks/drafts/*.ipynb

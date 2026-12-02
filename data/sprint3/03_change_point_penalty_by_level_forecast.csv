@@ -1,0 +1,16 @@
+,MAPE (official),median per-account MAPE
+"raw, factor 1",198.3,78.79
+"raw, factor 2",196.3,79.56
+"raw, factor 3",201.75,80.71
+"raw, factor 5",207.15,82.0
+"raw, factor 8",217.7,82.0
+"raw, factor 12",225.98,83.49
+"raw, factor 18",231.54,89.71
+"no cycle, factor 1",196.57,78.83
+"no cycle, factor 2",198.68,79.2
+"no cycle, factor 3",200.2,79.52
+"no cycle, factor 5",207.41,80.22
+"no cycle, factor 8",208.37,81.16
+"no cycle, factor 12",209.23,81.49
+"no cycle, factor 18",220.8,83.2
+no change points,272.93,93.43

@@ -1,0 +1,5 @@
+margin (days),chosen penalty factor,3-unit shifts found at the chosen penalty,change points per year at the chosen penalty,3-unit shifts found at factor 5
+2,5,0.74,1.84,0.74
+5,5,0.79,1.84,0.79
+10,5,0.84,1.84,0.84
+15,5,0.88,1.84,0.88

@@ -41,6 +41,7 @@ DATA_PATH = "../data/raw/medium-dataset.csv"   # small while we develop; medium-
 HORIZON = 30                # forecast horizon (days)
 N_JOBS = -1                 # parallel workers for the per-account detection (-1 = all cores)
 RANDOM_STATE = 42
+RUN_MARGIN_SENSITIVITY = True   # section 5: repeat the calibration with breakpoints on every day (slow: 30-60 min on medium)
 
 PROJECT_ROOT = next(d for d in [Path.cwd(), *Path.cwd().parents] if (d / "requirements.txt").exists())
 RESULTS_DIR = PROJECT_ROOT / "data" / "sprint3"
@@ -321,14 +322,14 @@ JUMP = 5                    # breakpoints are searched on a 5-day grid
 PEN_FACTOR = 3.0            # provisional; chosen in section 5
 
 
-def change_points_grid(x, remove, pens):
+def change_points_grid(x, remove, pens, jump=JUMP):
     """Change points of one series for every penalty factor in `pens` (the fit is shared)."""
     x = x.dropna()
     if len(x) < 3 * MIN_SIZE:
         return {p: [] for p in pens}
     signal, noise = prepared_signal(x, remove)
     z = (signal.to_numpy() / noise).reshape(-1, 1)
-    algo = rpt.Pelt(model="l1", min_size=MIN_SIZE, jump=JUMP).fit(z)
+    algo = rpt.Pelt(model="l1", min_size=MIN_SIZE, jump=jump).fit(z)
     return {p: [x.index[b] for b in algo.predict(pen=p * np.log(len(z)))[:-1]] for p in pens}
 
 
@@ -448,20 +449,23 @@ def mean_recall_at_same_busyness(remove, grid=np.linspace(1.5, 4.0, 11)):
     return float(np.mean(np.interp(grid, b[order], r[order])))
 
 
+def elbow_penalty(found, per_year):
+    """Lower the penalty while each extra change point per year buys at least half of the best gain so far."""
+    pens_desc = sorted(found.index, reverse=True)
+    gains, chosen, best_gain = [], pens_desc[0], 0.0
+    for hi, lo in zip(pens_desc[:-1], pens_desc[1:]):
+        d_busy = per_year[lo] - per_year[hi]
+        gains.append((hi, lo, (found[lo] - found[hi]) / d_busy if d_busy > 0 else 0.0))
+    for hi, lo, g in gains:
+        best_gain = max(best_gain, g)
+        if g < 0.5 * best_gain:
+            break
+        chosen = lo
+    return chosen, gains
+
+
 CYCLE_REMOVED = max((False, True), key=mean_recall_at_same_busyness)
-pens_desc = sorted(PEN_GRID, reverse=True)
-gains = []
-for hi, lo in zip(pens_desc[:-1], pens_desc[1:]):
-    d_found = recall.loc[lo, (CYCLE_REMOVED, 3)] - recall.loc[hi, (CYCLE_REMOVED, 3)]
-    d_busy = busy.loc[lo, CYCLE_REMOVED] - busy.loc[hi, CYCLE_REMOVED]
-    gains.append((hi, lo, d_found / d_busy if d_busy > 0 else 0.0))
-PEN_CHOSEN = pens_desc[0]
-best_gain = 0.0
-for hi, lo, g in gains:
-    best_gain = max(best_gain, g)
-    if g < 0.5 * best_gain:
-        break
-    PEN_CHOSEN = lo
+PEN_CHOSEN, gains = elbow_penalty(recall[(CYCLE_REMOVED, 3)], busy[CYCLE_REMOVED])
 gain_table = pd.DataFrame(gains, columns=["from penalty", "to penalty", "shifts found per extra change per year"])
 print(gain_table.round(3).to_string(index=False))
 print(f"Version: {version[CYCLE_REMOVED]} · penalty factor {PEN_CHOSEN} · "
@@ -483,6 +487,89 @@ ax.set(xlabel="change points per year without artificial shifts", ylabel="share 
 ax.legend()
 plt.tight_layout()
 plt.show()
+
+# %% [markdown]
+# ### How much does the 15-day margin matter?
+#
+# Counting a shift as found when a change point falls within 15 days of it is generous, and the margin is our choice.
+# It cannot be a single day, for two reasons: on the 5-day grid the method can only place a change on every fifth day,
+# so with a one-day margin the result would depend on where the shift happens to fall on the grid; and in real
+# balances a salary or a large payment next to the shift moves the best split by a few days. To see how much the
+# margin drives the result, we repeat the test with breakpoints searched on every day (`jump = 1`), on the same
+# accounts and the same artificial shifts, record how far the nearest change point is from each shift, and count
+# shifts as found with margins of 2, 5, 10 and 15 days. For each margin we apply the same elbow rule. This uses the
+# version chosen above only, because searching every day is several times slower.
+
+# %%
+SENS_JUMP = 1
+SENS_MARGINS = [2, 5, 10, 15]
+
+
+def sensitivity_account(acc, seed):
+    """Same accounts and shifts as the calibration, breakpoints on every day, distance to the nearest change point."""
+    x = bal.loc[acc, :origins[0]].dropna()
+    if len(x) < MIN_HISTORY or prepared_signal(x, True)[1] <= 1.0:
+        return []
+    r = np.random.default_rng(seed)
+    years = len(x) / 365.25
+    base = change_points_grid(x, CYCLE_REMOVED, PEN_GRID, jump=SENS_JUMP)
+    rows = [{"account": acc, "pen_factor": p, "shift": 0, "distance": np.nan,
+             "change points per year": len(base[p]) / years} for p in PEN_GRID]
+    for size in SHIFT_SIZES:
+        tau = int(r.integers(60, len(x) - 60))
+        sign = r.choice([-1, 1])
+        shifted = x.copy()
+        shifted.iloc[tau:] += sign * size * prepared_signal(x, CYCLE_REMOVED)[1]
+        found = change_points_grid(shifted, CYCLE_REMOVED, PEN_GRID, jump=SENS_JUMP)
+        for p in PEN_GRID:
+            dist = min([abs((d - x.index[tau]).days) for d in found[p]], default=np.inf)
+            rows.append({"account": acc, "pen_factor": p, "shift": size, "distance": dist,
+                         "change points per year": np.nan})
+    return rows
+
+
+if RUN_MARGIN_SENSITIVITY:
+    sens_rows = Parallel(n_jobs=N_JOBS)(delayed(sensitivity_account)(a, s) for a, s in zip(calib_ids, seeds))
+    sens = pd.DataFrame([r for rows in sens_rows for r in rows])
+    sens_busy = sens[sens["shift"] == 0].groupby("pen_factor")["change points per year"].mean()
+    shifts3 = sens[sens["shift"] == 3]
+
+    margin_rows = []
+    for m in SENS_MARGINS:
+        found_m = shifts3.assign(found=shifts3.distance <= m).groupby("pen_factor").found.mean()
+        pen_m, _ = elbow_penalty(found_m, sens_busy)
+        margin_rows.append({"margin (days)": m, "chosen penalty factor": pen_m,
+                            "3-unit shifts found at the chosen penalty": round(found_m[pen_m], 2),
+                            "change points per year at the chosen penalty": round(sens_busy[pen_m], 2),
+                            f"3-unit shifts found at factor {PEN_CHOSEN}": round(found_m[PEN_CHOSEN], 2)})
+    margin_table = pd.DataFrame(margin_rows)
+    print(f"Breakpoints on every day, version: {version[CYCLE_REMOVED]}")
+    print(margin_table.to_string(index=False))
+    save_result(margin_table, "03_change_point_margin_sensitivity", "Breakpoints on every day: chosen penalty and share "
+                "of 3-unit shifts found for margins of 2, 5, 10 and 15 days", index=False)
+
+    hit = shifts3[(shifts3.pen_factor == PEN_CHOSEN) & np.isfinite(shifts3.distance) & (shifts3.distance <= 30)]
+    print(f"At factor {PEN_CHOSEN}, distance between the true date and the change point found (within 30 days): "
+          f"median {hit.distance.median():.0f} days, 75th percentile {hit.distance.quantile(0.75):.0f}, "
+          f"90th percentile {hit.distance.quantile(0.9):.0f}")
+
+    fig, ax = plt.subplots(figsize=(8, 3.5))
+    ax.hist(hit.distance, bins=np.arange(0, 32, 1))
+    ax.set(xlabel="days between the artificial shift and the change point found", ylabel="shifts",
+           title=f"How precisely the date is found (3-unit shifts, factor {PEN_CHOSEN}, breakpoints on every day)")
+    plt.tight_layout()
+    plt.show()
+else:
+    print("Skipped (RUN_MARGIN_SENSITIVITY = False).")
+
+# %% [markdown]
+# On the medium dataset the margin does not drive the choice: with breakpoints on every day, the elbow rule picks the
+# same penalty factor (5) for margins of 2, 5, 10 and 15 days, with 1.8 change points per year. What the margin changes
+# is only how many shifts count as found: 74% within 2 days, 79% within 5, 84% within 10 and 88% within 15. The date is
+# usually exact: for the shifts found within 30 days, half are placed on the very day and three quarters within one
+# day; the remaining tenth are 12 days or more away, mostly where a payday or a large payment sits next to the shift.
+# We keep the 5-day grid for the change points of section 7, because searching every day is several times slower and
+# would not scale to the large dataset; the next tasks should read each date as accurate to within a few days.
 
 # %%
 cp_chosen = {a: ruptures_change_points(bal.loc[a], remove=CYCLE_REMOVED, pen_factor=PEN_CHOSEN) for a in sample_ids}
@@ -620,6 +707,8 @@ plt.show()
 #   both. On the medium dataset the setting chosen with artificial shifts (raw balance, penalty factor 5) finds 87% of
 #   shifts of three units and flags 1.8 change points per year on accounts without artificial shifts. Removing the
 #   calendar cycle first did not find more shifts at the same number of changes, so we keep the raw balance.
+# - **The choice does not depend on the 15-day margin.** With breakpoints on every day the same penalty is chosen for
+#   margins of 2 to 15 days, and three quarters of the shifts found are dated within one day of the true date.
 # - **At the last cut, 487 of 500 accounts changed level at least once**, five times in the median account, by a
 #   median of about €1 100; 43% of the changes go down.
 # - **Steady growth is still cut into a few pieces**, because the method looks for steps between flat stretches.

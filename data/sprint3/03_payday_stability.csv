@@ -1,0 +1,6 @@
+,stability_2021_12_vs_2022_11
+accounts with payday at 2021-12-31,299.0
+accounts with payday at 2022-11-01,271.0
+accounts matched in both,258.0
+same exact anchor in both (% of matched in both),89.9
+same weekend rule in both (% of matched in both),96.5

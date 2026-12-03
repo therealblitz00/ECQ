@@ -104,12 +104,12 @@ To do:
 - [ ] Clarify the €224 reference (an error in euros reached by a group last year): mean or median absolute error, same data or not? On medium the naive MAE is €1 832 (oracle €954, so a mean of €224 is out of reach on these data) and the naive median absolute error is €331 (oracle €141)
 - [ ] Report errors in euros (MAE, median absolute error, median per-account MAE) next to the MAPE measures; the MAPE-oriented pipeline is worse than the last value in euros (WAPE 17% vs 12%)
 - [ ] sMAPE and MASE as reference metrics; offset sensitivity on the pipeline
-- [ ] Payday of each account: anchor day, weekend rule, extra months, with a chance control (includes pension, month-end, public-sector-like and irregular-income profiles)
-- [ ] Calendar profile and GBM features aligned with each account's payday instead of the calendar day
-- [ ] Recurring debits projected into the forecast window
+- [x] Payday of each account: anchor day, weekend rule, extra months, with a chance control (includes pension, month-end, public-sector-like and irregular-income profiles)
+- [ ] Calendar profile and GBM features aligned with each account's payday instead of the calendar day (aligned profile `tol=1` done in `notebooks/drafts/03_calendar_payday.py`; full GBM payday-clock features pending T15)
+- [x] Recurring debits projected into the forecast window (`Seed & Recover` tested in `notebooks/drafts/03_calendar_payday.py`; rejected for forecasting under the decision rule, kept for T7 and business analysis)
 - [ ] Spending speed between paydays and immediate outflows after the payday, as GBM features
 - [ ] Levels computed on the current regime (since the last change point) instead of fixed windows
-- [ ] Calendar table (business days, holidays, the 8th, month end, July/December) for SARIMAX, GBM and profiles
+- [x] Calendar table (business days, holidays, the 8th, month end, July/December) for SARIMAX, GBM and profiles (`notebooks/drafts/03_calendar_payday.py`)
 - [ ] Tune the CV threshold of the segmentation (0.3–0.75) with the decision rule
 - [ ] asinh transformation; COVID interruption flag for models using the whole history
 - [ ] Normality of ARIMA residuals (Jarque–Bera, Q–Q)
@@ -117,6 +117,7 @@ To do:
 
 ### Sprint 3 — Anomalies + Optimizations
 - [x] Change points per account (draft `notebooks/drafts/03_change_points.py`): `ruptures` (PELT, l1, regimes ≥ 30 days) on the balance scaled by its normal movement, penalty chosen with artificial shifts (factor 5: 87% of 3-unit shifts found, 1.8 changes/year); replaces D7, which flagged the payday cycle and missed jumps in large accounts. As a level forecast it does not beat the median of the last 30 days
+- [x] Calendar table, payday detection, aligned profile, and recurring debits (draft `notebooks/drafts/03_calendar_payday.py`, T9–T12): shared calendar through Jan 2023; causal payday anchor + weekend rule + extra months (271/500 accounts at `2022-11-01`, 0.4% middle-of-month chance control); payday-aligned profile (`tol=1`) wins 3/4 tuning folds on near-zero accounts with robust EUR gain (-€6.11 MAE overall, -€12.66 on payday accounts) and serves as the base for T15; robust `Seed & Recover` recurring debits (115 active debits in 97 accounts) rejected for forecasting under the decision rule and kept for T7/business analysis
 - [ ] Anomalies in the data and in forecast errors; cleaning rule for isolated jumps that revert
 - [ ] Suspicious-activity scan through the signature of each typology in the daily balance: structuring, pass-through/money mules, unexplained inflows, account draining, salami slicing, transfers and cycles between accounts, funnel accounts, kiting, reactivated dormant accounts, bust-out, pension/payroll fraud, weekend movements, fabricated amounts, change of pattern
 - [ ] Propensity for large purchases; suspicion score per account with manual inspection of the top cases

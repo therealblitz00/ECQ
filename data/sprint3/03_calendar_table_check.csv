@@ -1,0 +1,7 @@
+,share_changing,large_inflow_share
+weekends,0.0,0.0
+weekday holidays,0.489,0.059
+ordinary weekdays,0.642,0.059
+day-8 rule dates,0.755,0.162
+last business day (bday_to_end = 0),0.687,0.165
+second-to-last bday (bday_to_end = -1),0.632,0.137

@@ -1,0 +1,13 @@
+metric,diff,ci95_low,ci95_high,scope,version
+MAPE (official) [p.p.],-0.22411555272002204,-0.9378510787571986,0.4911059534518767,all near-zero,all accounts
+median per-account MAPE [p.p.],-0.3115836092242148,-2.115981313514596,0.5444684919085453,all near-zero,all accounts
+MAE (EUR),-6.112132596684754,-9.001562202294828,-3.7277118530582234,all near-zero,all accounts
+MAPE (official) [p.p.],-0.22483440931455334,-0.9412805807564346,0.4951085917689795,all near-zero,without top contributor
+median per-account MAPE [p.p.],-0.8068645292881484,-2.1984668222269903,0.3546575930135519,all near-zero,without top contributor
+MAE (EUR),-6.129704032556364,-9.05231359383381,-3.7578562634103525,all near-zero,without top contributor
+MAPE (official) [p.p.],-0.44059321495829806,-1.8712092028806158,1.022762126898152,payday-only near-zero,all accounts
+median per-account MAPE [p.p.],-2.156417683089856,-3.874275537305394,0.33388237939174303,payday-only near-zero,all accounts
+MAE (EUR),-12.657848970251674,-18.598113894768897,-8.135691299984028,payday-only near-zero,all accounts
+MAPE (official) [p.p.],-0.5810366860650333,-2.0207445979206753,0.8293383984623115,payday-only near-zero,without top contributor
+median per-account MAPE [p.p.],-2.559354234454702,-3.9684013347012406,0.007552182229872528,payday-only near-zero,without top contributor
+MAE (EUR),-12.709438029253386,-18.547930734596154,-8.17668253164595,payday-only near-zero,without top contributor

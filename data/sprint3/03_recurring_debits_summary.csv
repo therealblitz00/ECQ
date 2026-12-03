@@ -1,0 +1,5 @@
+cut,d2_pairs,d2_accounts,robust_active_pairs,robust_accounts,median_total_months,median_mixed_months,outflow_anchor_accounts
+2021-12-31,122,98,101,81,20.0,13.0,84
+2022-09-02,173,129,114,93,26.0,19.0,66
+2022-10-02,177,130,119,96,26.0,19.0,75
+2022-11-01,182,132,115,97,28.0,20.0,64

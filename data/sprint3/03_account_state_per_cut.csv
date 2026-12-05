@@ -1,0 +1,2501 @@
+account,cut,state,last_change,last_change_kind,provisional,median_since_last_change
+1,2021-12-31,new level,2021-12-02,moved up,True,5721.63
+1,2022-09-02,no recent change,2021-12-16,moved up,False,6700.89
+1,2022-10-02,no recent change,2021-12-16,moved up,False,6766.93
+1,2022-11-01,no recent change,2021-12-16,moved up,False,7046.88
+1,2022-12-01,no recent change,2021-12-16,moved up,False,7233.35
+2,2021-12-31,no recent change,,,False,943.0
+2,2022-09-02,no recent change,,,False,994.51
+2,2022-10-02,no recent change,,,False,1014.25
+2,2022-11-01,no recent change,,,False,1035.62
+2,2022-12-01,no recent change,,,False,1057.1
+3,2021-12-31,no recent change,,,False,-36.74
+3,2022-09-02,no recent change,,,False,-27.14
+3,2022-10-02,new level,2022-09-03,moved up,True,114.85
+3,2022-11-01,no recent change,,,False,-26.97
+3,2022-12-01,no recent change,,,False,-26.8
+4,2021-12-31,new level,2021-11-21,moved up,False,25917.22
+4,2022-09-02,new level,2022-07-04,moved up,False,37504.24
+4,2022-10-02,new level,2022-07-04,moved up,False,37553.65
+4,2022-11-01,new level,2022-07-04,moved up,False,37689.27
+4,2022-12-01,new level,2022-07-04,moved up,False,37831.22
+5,2021-12-31,no recent change,2020-06-19,moved up,False,8235.58
+5,2022-09-02,no recent change,2020-06-19,moved up,False,10070.44
+5,2022-10-02,no recent change,2020-06-19,moved up,False,10384.98
+5,2022-11-01,no recent change,2020-06-19,moved up,False,10473.91
+5,2022-12-01,no recent change,2020-06-19,moved up,False,10669.14
+6,2021-12-31,no recent change,,,False,1136.73
+6,2022-09-02,no recent change,,,False,1082.2
+6,2022-10-02,new level,2022-08-13,moved up,False,1452.19
+6,2022-11-01,new level,2022-08-13,moved up,False,1210.23
+6,2022-12-01,no recent change,,,False,1082.2
+7,2021-12-31,no recent change,,,False,203.52
+7,2022-09-02,no recent change,,,False,222.43
+7,2022-10-02,no recent change,,,False,224.1
+7,2022-11-01,no recent change,,,False,230.76
+7,2022-12-01,no recent change,,,False,234.01
+8,2021-12-31,no recent change,,,False,595.58
+8,2022-09-02,no recent change,,,False,579.3
+8,2022-10-02,no recent change,,,False,563.67
+8,2022-11-01,no recent change,,,False,548.05
+8,2022-12-01,no recent change,,,False,541.1
+9,2021-12-31,no recent change,,,False,-71.8
+9,2022-09-02,no recent change,,,False,-62.38
+9,2022-10-02,no recent change,,,False,-58.58
+9,2022-11-01,no recent change,,,False,-54.78
+9,2022-12-01,no recent change,,,False,-51.69
+10,2021-12-31,no recent change,,,False,44.1
+10,2022-09-02,no recent change,,,False,50.56
+10,2022-10-02,no recent change,,,False,52.52
+10,2022-11-01,no recent change,,,False,52.52
+10,2022-12-01,new level,2022-11-02,moved up,True,18.04
+11,2021-12-31,no recent change,,,False,2718.0
+11,2022-09-02,no recent change,,,False,2125.08
+11,2022-10-02,no recent change,,,False,2064.71
+11,2022-11-01,no recent change,,,False,2059.89
+11,2022-12-01,no recent change,,,False,2059.89
+12,2021-12-31,no recent change,,,False,-325.36
+12,2022-09-02,no recent change,,,False,-316.31
+12,2022-10-02,no recent change,,,False,-324.36
+12,2022-11-01,new level,2022-10-03,moved up,True,-242.64
+12,2022-12-01,no recent change,,,False,-315.44
+13,2021-12-31,no recent change,,,False,8656.11
+13,2022-09-02,new level,2022-08-04,moved up,True,9583.02
+13,2022-10-02,new level,2022-08-16,moved up,False,8211.7
+13,2022-11-01,no recent change,,,False,6494.41
+13,2022-12-01,no recent change,,,False,6238.51
+14,2021-12-31,no recent change,,,False,359.86
+14,2022-09-02,new level,2022-07-14,moved up,False,9128.96
+14,2022-10-02,new level,2022-09-02,partial drop,False,4827.6
+14,2022-11-01,no recent change,,,False,415.04
+14,2022-12-01,new level,2022-11-01,parked and left,False,1921.83
+15,2021-12-31,no recent change,,,False,282.08
+15,2022-09-02,no recent change,,,False,253.11
+15,2022-10-02,no recent change,,,False,248.42
+15,2022-11-01,no recent change,,,False,247.97
+15,2022-12-01,new level,2022-11-02,moved up,True,142.82
+16,2021-12-31,no recent change,2021-03-26,partial drop,False,3236.52
+16,2022-09-02,no recent change,2021-03-26,partial drop,False,2668.03
+16,2022-10-02,no recent change,2021-03-26,partial drop,False,2444.11
+16,2022-11-01,no recent change,2021-03-26,partial drop,False,2374.42
+16,2022-12-01,no recent change,2021-03-26,partial drop,False,2297.49
+17,2021-12-31,no recent change,,,False,1215.33
+17,2022-09-02,no recent change,,,False,1184.59
+17,2022-10-02,no recent change,,,False,1189.95
+17,2022-11-01,no recent change,,,False,1184.59
+17,2022-12-01,no recent change,,,False,1191.55
+18,2021-12-31,no recent change,,,False,4966.43
+18,2022-09-02,steady trend,,,False,7811.71
+18,2022-10-02,steady trend,,,False,8404.19
+18,2022-11-01,no recent change,,,False,8697.71
+18,2022-12-01,steady trend,,,False,9089.9
+19,2021-12-31,new level,2021-09-27,partial drop,False,828.42
+19,2022-09-02,no recent change,2021-09-27,partial drop,False,311.63
+19,2022-10-02,no recent change,2021-09-27,partial drop,False,312.19
+19,2022-11-01,no recent change,2021-09-27,partial drop,False,331.09
+19,2022-12-01,no recent change,2021-09-27,partial drop,False,330.91
+20,2021-12-31,new level,2021-11-25,moved up,False,15830.04
+20,2022-09-02,new level,2022-04-09,parked and left,False,558.47
+20,2022-10-02,new level,2022-04-09,parked and left,False,538.99
+20,2022-11-01,no recent change,2022-04-09,parked and left,False,268.92
+20,2022-12-01,no recent change,2022-04-09,parked and left,False,268.92
+21,2021-12-31,no recent change,,,False,109.01
+21,2022-09-02,no recent change,,,False,67.72
+21,2022-10-02,no recent change,,,False,70.25
+21,2022-11-01,no recent change,,,False,68.81
+21,2022-12-01,no recent change,,,False,65.85
+22,2021-12-31,no recent change,2021-03-21,parked and left,False,160.79
+22,2022-09-02,no recent change,2021-03-21,parked and left,False,167.61
+22,2022-10-02,no recent change,2021-03-21,parked and left,False,167.41
+22,2022-11-01,no recent change,2021-03-21,parked and left,False,149.6
+22,2022-12-01,no recent change,2021-03-21,parked and left,False,142.66
+23,2021-12-31,no recent change,,,False,675.85
+23,2022-09-02,no recent change,,,False,643.93
+23,2022-10-02,no recent change,,,False,641.42
+23,2022-11-01,no recent change,,,False,624.03
+23,2022-12-01,no recent change,,,False,621.03
+24,2021-12-31,no recent change,,,False,4568.91
+24,2022-09-02,no recent change,,,False,4463.58
+24,2022-10-02,no recent change,,,False,4386.88
+24,2022-11-01,no recent change,,,False,4294.32
+24,2022-12-01,no recent change,,,False,4180.43
+25,2021-12-31,no recent change,2021-02-09,partial drop,False,768.32
+25,2022-09-02,no recent change,2021-02-09,partial drop,False,816.17
+25,2022-10-02,no recent change,2021-02-09,partial drop,False,822.78
+25,2022-11-01,no recent change,2021-02-09,partial drop,False,829.58
+25,2022-12-01,no recent change,2021-02-09,partial drop,False,847.5
+26,2021-12-31,no recent change,,,False,561.52
+26,2022-09-02,no recent change,,,False,393.63
+26,2022-10-02,no recent change,,,False,389.71
+26,2022-11-01,no recent change,,,False,370.38
+26,2022-12-01,no recent change,,,False,356.77
+27,2021-12-31,no recent change,,,False,459.39
+27,2022-09-02,no recent change,,,False,426.86
+27,2022-10-02,no recent change,,,False,406.63
+27,2022-11-01,new level,2022-10-03,moved up,True,53092.33
+27,2022-12-01,no recent change,,,False,426.81
+28,2021-12-31,steady trend,2021-03-31,moved up,False,9866.82
+28,2022-09-02,new level,2022-06-29,moved up,False,44055.56
+28,2022-10-02,new level,2022-06-29,moved up,False,44014.83
+28,2022-11-01,new level,2022-10-03,parked and left,True,44292.58
+28,2022-12-01,new level,2022-10-22,parked and left,False,13755.92
+29,2021-12-31,no recent change,,,False,44.76
+29,2022-09-02,no recent change,,,False,53.58
+29,2022-10-02,no recent change,,,False,46.96
+29,2022-11-01,no recent change,,,False,56.26
+29,2022-12-01,no recent change,,,False,73.73
+30,2021-12-31,no recent change,2021-05-10,partial drop,False,3802.98
+30,2022-09-02,steady trend,2021-05-10,partial drop,False,6033.35
+30,2022-10-02,no recent change,2021-05-10,partial drop,False,6068.1
+30,2022-11-01,no recent change,2021-05-10,partial drop,False,6536.49
+30,2022-12-01,steady trend,2021-05-10,partial drop,False,6878.75
+31,2021-12-31,no recent change,,,False,49.69
+31,2022-09-02,no recent change,,,False,65.58
+31,2022-10-02,no recent change,,,False,68.28
+31,2022-11-01,no recent change,,,False,78.08
+31,2022-12-01,no recent change,,,False,82.38
+32,2021-12-31,new level,2021-09-27,moved up,False,5720.98
+32,2022-09-02,new level,2022-06-29,partial drop,False,7451.96
+32,2022-10-02,new level,2022-06-29,partial drop,False,7012.38
+32,2022-11-01,new level,2022-06-29,partial drop,False,6629.14
+32,2022-12-01,new level,2022-06-29,partial drop,False,6265.82
+33,2021-12-31,new level,2021-12-02,partial drop,True,447.01
+33,2022-09-02,new level,2022-08-03,"drained, still active",False,3.02
+33,2022-10-02,new level,2022-08-03,"drained, still active",False,3.02
+33,2022-11-01,new level,2022-08-03,parked and left,False,-7.04
+33,2022-12-01,new level,2022-08-03,parked and left,False,-7.04
+34,2021-12-31,no recent change,,,False,-38.53
+34,2022-09-02,no recent change,,,False,-20.62
+34,2022-10-02,no recent change,,,False,-19.11
+34,2022-11-01,no recent change,,,False,-19.11
+34,2022-12-01,no recent change,,,False,-12.28
+35,2021-12-31,no recent change,,,False,-99.57
+35,2022-09-02,no recent change,,,False,-65.94
+35,2022-10-02,no recent change,,,False,-66.12
+35,2022-11-01,no recent change,,,False,-66.12
+35,2022-12-01,no recent change,,,False,-68.74
+36,2021-12-31,no recent change,,,False,1606.93
+36,2022-09-02,no recent change,,,False,1995.69
+36,2022-10-02,no recent change,,,False,2011.56
+36,2022-11-01,no recent change,,,False,2078.54
+36,2022-12-01,new level,2022-11-01,moved up,False,5573.17
+37,2021-12-31,new level,2021-08-13,partial drop,False,224.2
+37,2022-09-02,no recent change,2021-08-13,partial drop,False,-15.14
+37,2022-10-02,no recent change,2021-09-17,parked and left,False,-47.05
+37,2022-11-01,no recent change,2021-09-17,parked and left,False,-48.56
+37,2022-12-01,no recent change,2021-09-17,parked and left,False,-47.05
+38,2021-12-31,no recent change,,,False,-12.0
+38,2022-09-02,no recent change,,,False,16.05
+38,2022-10-02,no recent change,,,False,17.36
+38,2022-11-01,new level,2022-10-03,moved up,True,144.3
+38,2022-12-01,no recent change,,,False,21.32
+39,2021-12-31,no recent change,,,False,129.41
+39,2022-09-02,no recent change,,,False,161.38
+39,2022-10-02,no recent change,,,False,164.79
+39,2022-11-01,no recent change,,,False,171.14
+39,2022-12-01,no recent change,,,False,177.92
+40,2021-12-31,no recent change,,,False,-286.0
+40,2022-09-02,no recent change,,,False,-194.69
+40,2022-10-02,no recent change,,,False,-192.83
+40,2022-11-01,no recent change,,,False,-190.2
+40,2022-12-01,no recent change,,,False,-182.21
+41,2021-12-31,no recent change,,,False,277.92
+41,2022-09-02,no recent change,,,False,282.64
+41,2022-10-02,no recent change,,,False,294.82
+41,2022-11-01,no recent change,,,False,292.87
+41,2022-12-01,no recent change,,,False,293.85
+42,2021-12-31,no recent change,,,False,1884.74
+42,2022-09-02,no recent change,,,False,2034.34
+42,2022-10-02,no recent change,,,False,1995.2
+42,2022-11-01,no recent change,,,False,1942.74
+42,2022-12-01,no recent change,,,False,1926.28
+43,2021-12-31,no recent change,,,False,7522.85
+43,2022-09-02,new level,2022-08-04,partial drop,True,3900.31
+43,2022-10-02,new level,2022-08-18,partial drop,False,3157.4
+43,2022-11-01,new level,2022-08-18,partial drop,False,3006.59
+43,2022-12-01,new level,2022-08-18,partial drop,False,3125.37
+44,2021-12-31,new level,2021-12-02,moved up,True,1077.08
+44,2022-09-02,no recent change,2020-10-01,partial drop,False,1267.96
+44,2022-10-02,new level,2022-09-03,parked and left,True,2295.73
+44,2022-11-01,no recent change,2020-10-01,partial drop,False,1302.45
+44,2022-12-01,no recent change,2020-10-01,partial drop,False,1330.91
+45,2021-12-31,new level,2021-11-11,moved up,False,35026.75
+45,2022-09-02,no recent change,2021-11-16,moved up,False,37109.28
+45,2022-10-02,new level,2022-09-02,"drained, still active",False,2152.21
+45,2022-11-01,new level,2022-10-03,moved up,True,6652.92
+45,2022-12-01,new level,2022-09-07,"drained, still active",False,6486.74
+46,2021-12-31,no recent change,,,False,4108.46
+46,2022-09-02,no recent change,,,False,5251.01
+46,2022-10-02,no recent change,,,False,5317.73
+46,2022-11-01,no recent change,,,False,5264.74
+46,2022-12-01,no recent change,,,False,5156.33
+47,2021-12-31,no recent change,,,False,602.64
+47,2022-09-02,new level,2022-06-06,moved up,False,1280.57
+47,2022-10-02,no recent change,2021-10-09,partial drop,False,519.78
+47,2022-11-01,no recent change,,,False,438.19
+47,2022-12-01,no recent change,,,False,472.65
+48,2021-12-31,new level,2021-12-01,moved up,False,14671.32
+48,2022-09-02,no recent change,2022-02-14,partial drop,False,10240.61
+48,2022-10-02,new level,2022-09-03,moved up,True,9206.67
+48,2022-11-01,no recent change,2022-02-14,partial drop,False,10249.56
+48,2022-12-01,no recent change,2022-02-14,partial drop,False,10249.56
+49,2021-12-31,no recent change,,,False,-124.3
+49,2022-09-02,no recent change,,,False,-98.28
+49,2022-10-02,no recent change,,,False,-97.65
+49,2022-11-01,no recent change,,,False,-97.94
+49,2022-12-01,no recent change,,,False,-98.28
+50,2021-12-31,no recent change,,,False,-47.72
+50,2022-09-02,no recent change,,,False,-5.22
+50,2022-10-02,no recent change,,,False,-3.92
+50,2022-11-01,no recent change,,,False,-3.48
+50,2022-12-01,no recent change,,,False,-0.88
+51,2021-12-31,no recent change,,,False,1077.38
+51,2022-09-02,no recent change,,,False,1052.74
+51,2022-10-02,no recent change,,,False,1033.89
+51,2022-11-01,no recent change,,,False,1052.74
+51,2022-12-01,no recent change,,,False,1027.51
+52,2021-12-31,no recent change,2020-10-02,partial drop,False,3626.56
+52,2022-09-02,no recent change,2020-10-02,partial drop,False,3796.58
+52,2022-10-02,no recent change,2020-10-02,partial drop,False,3682.93
+52,2022-11-01,no recent change,2020-10-02,partial drop,False,3611.9
+52,2022-12-01,no recent change,2020-10-02,partial drop,False,3583.04
+53,2021-12-31,no recent change,,,False,-67.98
+53,2022-09-02,no recent change,,,False,-52.76
+53,2022-10-02,no recent change,,,False,-48.85
+53,2022-11-01,no recent change,,,False,-45.45
+53,2022-12-01,no recent change,,,False,-42.98
+54,2021-12-31,no recent change,,,False,87216.15
+54,2022-09-02,no recent change,,,False,110467.92
+54,2022-10-02,no recent change,,,False,113240.74
+54,2022-11-01,no recent change,,,False,114068.77
+54,2022-12-01,no recent change,,,False,117125.71
+55,2021-12-31,no recent change,2020-12-11,parked and left,False,1999.78
+55,2022-09-02,no recent change,2020-12-11,parked and left,False,1621.25
+55,2022-10-02,no recent change,2020-12-11,parked and left,False,1785.12
+55,2022-11-01,no recent change,2020-12-11,parked and left,False,1873.11
+55,2022-12-01,no recent change,2020-12-11,parked and left,False,1747.1
+56,2021-12-31,new level,2021-12-02,moved up,True,-46.66
+56,2022-09-02,no recent change,,,False,-295.81
+56,2022-10-02,no recent change,,,False,-287.5
+56,2022-11-01,no recent change,,,False,-279.06
+56,2022-12-01,no recent change,,,False,-272.92
+57,2021-12-31,no recent change,,,False,-228.94
+57,2022-09-02,no recent change,,,False,-75.04
+57,2022-10-02,no recent change,,,False,-37.38
+57,2022-11-01,no recent change,,,False,-0.92
+57,2022-12-01,no recent change,,,False,27.09
+58,2021-12-31,steady trend,,,False,674.54
+58,2022-09-02,no recent change,,,False,995.39
+58,2022-10-02,no recent change,,,False,972.87
+58,2022-11-01,no recent change,,,False,972.87
+58,2022-12-01,no recent change,,,False,972.87
+59,2021-12-31,no recent change,,,False,104.76
+59,2022-09-02,no recent change,,,False,121.73
+59,2022-10-02,no recent change,,,False,122.11
+59,2022-11-01,new level,2022-09-22,moved up,False,956.3
+59,2022-12-01,new level,2022-11-02,moved up,True,1303.4
+60,2021-12-31,no recent change,,,False,-192.49
+60,2022-09-02,new level,2022-08-03,moved up,False,315.8
+60,2022-10-02,new level,2022-09-03,moved up,True,-43.04
+60,2022-11-01,new level,2022-10-03,moved up,True,-40.23
+60,2022-12-01,no recent change,,,False,-127.95
+61,2021-12-31,new level,2021-12-01,partial drop,False,725.57
+61,2022-09-02,no recent change,,,False,-56.36
+61,2022-10-02,no recent change,,,False,-54.38
+61,2022-11-01,no recent change,,,False,-48.8
+61,2022-12-01,no recent change,2022-01-25,parked and left,False,10.03
+62,2021-12-31,no recent change,,,False,12050.2
+62,2022-09-02,new level,2022-08-04,parked and left,True,11810.68
+62,2022-10-02,new level,2022-08-13,parked and left,False,10339.62
+62,2022-11-01,new level,2022-08-13,parked and left,False,10697.76
+62,2022-12-01,new level,2022-08-13,parked and left,False,11870.43
+63,2021-12-31,no recent change,,,False,-166.53
+63,2022-09-02,no recent change,,,False,-142.54
+63,2022-10-02,no recent change,,,False,-158.61
+63,2022-11-01,no recent change,,,False,-190.71
+63,2022-12-01,no recent change,,,False,-224.42
+64,2021-12-31,no recent change,,,False,-206.18
+64,2022-09-02,no recent change,,,False,-176.89
+64,2022-10-02,no recent change,,,False,-183.58
+64,2022-11-01,no recent change,,,False,-175.4
+64,2022-12-01,new level,2022-11-02,moved up,True,86.85
+65,2021-12-31,no recent change,,,False,1532.25
+65,2022-09-02,new level,2022-05-30,moved up,False,3374.18
+65,2022-10-02,no recent change,,,False,1566.5
+65,2022-11-01,no recent change,,,False,1555.99
+65,2022-12-01,no recent change,,,False,1541.48
+66,2021-12-31,no recent change,2020-10-12,parked and left,False,1018.78
+66,2022-09-02,no recent change,2020-10-12,parked and left,False,951.24
+66,2022-10-02,no recent change,2020-10-12,parked and left,False,938.53
+66,2022-11-01,no recent change,2020-10-12,parked and left,False,929.36
+66,2022-12-01,no recent change,2020-10-12,parked and left,False,928.41
+67,2021-12-31,no recent change,,,False,284.5
+67,2022-09-02,no recent change,,,False,283.56
+67,2022-10-02,no recent change,,,False,264.14
+67,2022-11-01,no recent change,,,False,276.57
+67,2022-12-01,no recent change,,,False,260.77
+68,2021-12-31,no recent change,,,False,-1193.78
+68,2022-09-02,no recent change,,,False,-1133.09
+68,2022-10-02,no recent change,,,False,-1133.09
+68,2022-11-01,no recent change,,,False,-1111.53
+68,2022-12-01,no recent change,,,False,-1095.58
+69,2021-12-31,new level,2021-10-07,parked and left,False,-4.24
+69,2022-09-02,no recent change,2021-10-07,partial drop,False,-1.67
+69,2022-10-02,no recent change,2021-10-07,partial drop,False,-1.67
+69,2022-11-01,no recent change,2021-10-07,partial drop,False,-1.67
+69,2022-12-01,no recent change,2021-10-07,partial drop,False,-1.69
+70,2021-12-31,no recent change,,,False,1062.1
+70,2022-09-02,no recent change,,,False,723.38
+70,2022-10-02,no recent change,,,False,681.24
+70,2022-11-01,no recent change,,,False,703.36
+70,2022-12-01,no recent change,,,False,726.04
+71,2021-12-31,no recent change,,,False,137.68
+71,2022-09-02,no recent change,,,False,216.58
+71,2022-10-02,no recent change,,,False,193.43
+71,2022-11-01,no recent change,,,False,188.76
+71,2022-12-01,no recent change,,,False,175.72
+72,2021-12-31,no recent change,2020-12-21,partial drop,False,-86.44
+72,2022-09-02,no recent change,2020-12-21,partial drop,False,-10.03
+72,2022-10-02,no recent change,2020-12-21,partial drop,False,-19.37
+72,2022-11-01,no recent change,2020-12-21,partial drop,False,-19.37
+72,2022-12-01,no recent change,2020-12-21,partial drop,False,-34.46
+73,2021-12-31,no recent change,,,False,312.5
+73,2022-09-02,no recent change,2020-12-06,moved up,False,392.33
+73,2022-10-02,no recent change,2020-12-06,moved up,False,371.25
+73,2022-11-01,no recent change,2020-12-06,moved up,False,319.55
+73,2022-12-01,no recent change,2020-12-06,moved up,False,279.15
+74,2021-12-31,new level,2021-08-13,parked and left,False,-23.51
+74,2022-09-02,no recent change,,,False,-24.27
+74,2022-10-02,no recent change,,,False,-23.27
+74,2022-11-01,no recent change,,,False,-19.02
+74,2022-12-01,no recent change,,,False,-15.84
+75,2021-12-31,no recent change,,,False,2232.81
+75,2022-09-02,no recent change,,,False,2543.14
+75,2022-10-02,no recent change,,,False,2566.75
+75,2022-11-01,no recent change,,,False,2636.65
+75,2022-12-01,no recent change,,,False,2667.4
+76,2021-12-31,no recent change,2020-12-06,"drained, still active",False,350.8
+76,2022-09-02,no recent change,2020-12-06,"drained, still active",False,294.3
+76,2022-10-02,no recent change,2020-12-06,"drained, still active",False,321.63
+76,2022-11-01,no recent change,2020-12-06,"drained, still active",False,337.74
+76,2022-12-01,no recent change,2020-12-06,"drained, still active",False,341.5
+77,2021-12-31,no recent change,,,False,1504.58
+77,2022-09-02,no recent change,,,False,1222.14
+77,2022-10-02,no recent change,,,False,1171.64
+77,2022-11-01,no recent change,,,False,1123.18
+77,2022-12-01,no recent change,,,False,1099.05
+78,2021-12-31,no recent change,2021-06-09,moved up,False,4947.9
+78,2022-09-02,steady trend,2021-06-09,moved up,False,4298.81
+78,2022-10-02,no recent change,2021-06-09,moved up,False,4165.69
+78,2022-11-01,no recent change,2021-06-09,moved up,False,4067.89
+78,2022-12-01,no recent change,2021-06-09,moved up,False,3885.7
+79,2021-12-31,no recent change,,,False,-129.91
+79,2022-09-02,no recent change,,,False,-91.72
+79,2022-10-02,no recent change,,,False,-88.71
+79,2022-11-01,no recent change,,,False,-79.91
+79,2022-12-01,no recent change,,,False,-75.1
+80,2021-12-31,no recent change,2020-07-09,"drained, still active",False,-247.44
+80,2022-09-02,no recent change,2020-07-09,"drained, still active",False,-184.57
+80,2022-10-02,no recent change,2020-07-09,"drained, still active",False,-184.57
+80,2022-11-01,no recent change,,,False,-165.9
+80,2022-12-01,no recent change,2020-07-09,"drained, still active",False,-184.57
+81,2021-12-31,no recent change,,,False,1201.25
+81,2022-09-02,no recent change,,,False,1218.79
+81,2022-10-02,no recent change,,,False,1220.57
+81,2022-11-01,no recent change,,,False,1224.42
+81,2022-12-01,no recent change,,,False,1227.31
+82,2021-12-31,no recent change,,,False,-184.5
+82,2022-09-02,no recent change,,,False,-144.42
+82,2022-10-02,no recent change,,,False,-135.65
+82,2022-11-01,new level,2022-10-03,moved up,True,355.76
+82,2022-12-01,no recent change,,,False,-120.23
+83,2021-12-31,no recent change,,,False,1812.2
+83,2022-09-02,no recent change,,,False,1822.1
+83,2022-10-02,no recent change,,,False,1811.48
+83,2022-11-01,no recent change,,,False,1812.88
+83,2022-12-01,no recent change,,,False,1822.1
+84,2021-12-31,no recent change,,,False,-603.55
+84,2022-09-02,no recent change,,,False,-491.76
+84,2022-10-02,no recent change,,,False,-499.57
+84,2022-11-01,no recent change,,,False,-502.77
+84,2022-12-01,no recent change,,,False,-510.16
+85,2021-12-31,no recent change,,,False,437.41
+85,2022-09-02,no recent change,,,False,389.27
+85,2022-10-02,no recent change,,,False,393.17
+85,2022-11-01,no recent change,,,False,394.86
+85,2022-12-01,no recent change,,,False,411.72
+86,2021-12-31,no recent change,,,False,-713.65
+86,2022-09-02,no recent change,2022-01-30,moved up,False,544.16
+86,2022-10-02,no recent change,2022-01-30,moved up,False,585.02
+86,2022-11-01,no recent change,2022-01-30,moved up,False,585.02
+86,2022-12-01,no recent change,2022-01-30,moved up,False,632.47
+87,2021-12-31,no recent change,,,False,119.01
+87,2022-09-02,no recent change,,,False,178.22
+87,2022-10-02,no recent change,,,False,178.22
+87,2022-11-01,no recent change,,,False,179.82
+87,2022-12-01,no recent change,,,False,198.48
+88,2021-12-31,no recent change,2020-08-08,parked and left,False,-222.43
+88,2022-09-02,no recent change,2020-08-08,parked and left,False,-185.18
+88,2022-10-02,no recent change,2020-08-08,parked and left,False,-184.65
+88,2022-11-01,no recent change,2020-08-08,parked and left,False,-177.44
+88,2022-12-01,no recent change,2020-08-08,parked and left,False,-172.26
+89,2021-12-31,no recent change,,,False,-78.82
+89,2022-09-02,no recent change,,,False,-67.4
+89,2022-10-02,new level,2022-09-03,moved up,True,29.69
+89,2022-11-01,no recent change,,,False,-62.59
+89,2022-12-01,no recent change,,,False,-62.47
+90,2021-12-31,no recent change,,,False,-66.15
+90,2022-09-02,no recent change,,,False,-9.2
+90,2022-10-02,no recent change,,,False,-1.9
+90,2022-11-01,no recent change,,,False,7.18
+90,2022-12-01,new level,2022-11-02,moved up,True,393.99
+91,2021-12-31,no recent change,,,False,125.86
+91,2022-09-02,no recent change,,,False,148.81
+91,2022-10-02,no recent change,,,False,151.84
+91,2022-11-01,no recent change,,,False,160.24
+91,2022-12-01,no recent change,,,False,167.77
+92,2021-12-31,new level,2021-12-02,moved up,True,790.41
+92,2022-09-02,no recent change,,,False,658.48
+92,2022-10-02,no recent change,,,False,667.04
+92,2022-11-01,no recent change,,,False,682.76
+92,2022-12-01,no recent change,,,False,716.65
+93,2021-12-31,new level,2021-12-02,moved up,True,285.31
+93,2022-09-02,new level,2022-08-04,moved up,True,2829.32
+93,2022-10-02,new level,2022-08-31,moved up,False,4637.99
+93,2022-11-01,new level,2022-08-31,moved up,False,4610.07
+93,2022-12-01,new level,2022-08-31,moved up,False,4535.37
+94,2021-12-31,no recent change,,,False,96.22
+94,2022-09-02,no recent change,,,False,139.11
+94,2022-10-02,no recent change,,,False,134.42
+94,2022-11-01,no recent change,,,False,117.64
+94,2022-12-01,no recent change,,,False,112.86
+95,2021-12-31,no recent change,,,False,8469.15
+95,2022-09-02,no recent change,,,False,4922.75
+95,2022-10-02,no recent change,,,False,4656.06
+95,2022-11-01,new level,2022-10-03,moved up,True,35.71
+95,2022-12-01,new level,2022-11-01,moved up,False,12117.92
+96,2021-12-31,no recent change,,,False,-59.67
+96,2022-09-02,new level,2022-08-04,moved up,True,20.91
+96,2022-10-02,no recent change,,,False,-40.28
+96,2022-11-01,no recent change,,,False,-32.48
+96,2022-12-01,no recent change,,,False,-31.62
+97,2021-12-31,no recent change,,,False,-1416.1
+97,2022-09-02,no recent change,,,False,-1523.13
+97,2022-10-02,no recent change,,,False,-1553.26
+97,2022-11-01,no recent change,,,False,-1580.85
+97,2022-12-01,no recent change,,,False,-1610.63
+98,2021-12-31,no recent change,,,False,-374.64
+98,2022-09-02,no recent change,,,False,-334.6
+98,2022-10-02,no recent change,,,False,-321.66
+98,2022-11-01,no recent change,,,False,-325.3
+98,2022-12-01,no recent change,,,False,-312.53
+99,2021-12-31,no recent change,2020-08-03,parked and left,False,99.29
+99,2022-09-02,no recent change,2020-08-03,parked and left,False,38.59
+99,2022-10-02,no recent change,2020-08-03,parked and left,False,29.33
+99,2022-11-01,no recent change,2020-08-03,parked and left,False,13.86
+99,2022-12-01,no recent change,2020-10-07,parked and left,False,1.44
+100,2021-12-31,no recent change,,,False,-147.36
+100,2022-09-02,no recent change,,,False,-90.88
+100,2022-10-02,new level,2022-09-03,partial drop,True,60.28
+100,2022-11-01,new level,2022-10-03,moved up,True,83.98
+100,2022-12-01,new level,2022-10-27,moved up,False,198.17
+101,2021-12-31,no recent change,,,False,226.39
+101,2022-09-02,new level,2022-08-04,moved up,True,493.39
+101,2022-10-02,no recent change,,,False,241.73
+101,2022-11-01,new level,2022-10-03,moved up,True,465.16
+101,2022-12-01,no recent change,,,False,258.32
+102,2021-12-31,no recent change,,,False,3116.32
+102,2022-09-02,no recent change,2020-05-15,partial drop,False,2318.69
+102,2022-10-02,no recent change,2020-05-10,partial drop,False,2270.71
+102,2022-11-01,no recent change,2020-05-10,partial drop,False,2263.82
+102,2022-12-01,no recent change,2020-05-10,partial drop,False,2165.87
+103,2021-12-31,no recent change,,,False,843.51
+103,2022-09-02,no recent change,,,False,891.43
+103,2022-10-02,no recent change,,,False,903.99
+103,2022-11-01,no recent change,,,False,915.19
+103,2022-12-01,no recent change,,,False,918.63
+104,2021-12-31,no recent change,,,False,146.35
+104,2022-09-02,no recent change,,,False,204.84
+104,2022-10-02,no recent change,,,False,210.14
+104,2022-11-01,no recent change,,,False,213.14
+104,2022-12-01,no recent change,,,False,216.29
+105,2021-12-31,no recent change,,,False,3476.44
+105,2022-09-02,new level,2022-04-30,partial drop,False,5772.81
+105,2022-10-02,new level,2022-04-30,partial drop,False,4322.91
+105,2022-11-01,no recent change,2022-04-30,partial drop,False,4354.52
+105,2022-12-01,no recent change,2022-04-30,partial drop,False,4382.2
+106,2021-12-31,no recent change,2020-03-01,"drained, still active",False,-43.28
+106,2022-09-02,no recent change,2020-03-01,"drained, still active",False,-7.94
+106,2022-10-02,no recent change,2020-03-01,"drained, still active",False,-0.92
+106,2022-11-01,no recent change,2020-03-01,"drained, still active",False,0.98
+106,2022-12-01,no recent change,2020-03-01,"drained, still active",False,5.08
+107,2021-12-31,no recent change,,,False,245.39
+107,2022-09-02,no recent change,,,False,215.68
+107,2022-10-02,no recent change,,,False,215.36
+107,2022-11-01,no recent change,,,False,218.53
+107,2022-12-01,no recent change,,,False,215.68
+108,2021-12-31,no recent change,,,False,1187.94
+108,2022-09-02,new level,2022-08-04,moved up,True,3.88
+108,2022-10-02,no recent change,,,False,586.68
+108,2022-11-01,no recent change,,,False,577.95
+108,2022-12-01,no recent change,,,False,560.29
+109,2021-12-31,no recent change,,,False,-106.91
+109,2022-09-02,no recent change,,,False,77.57
+109,2022-10-02,no recent change,2021-07-09,moved up,False,457.52
+109,2022-11-01,no recent change,2021-07-09,moved up,False,456.1
+109,2022-12-01,no recent change,2021-07-09,moved up,False,457.52
+110,2021-12-31,no recent change,2021-03-26,moved up,False,5376.66
+110,2022-09-02,no recent change,2021-03-26,moved up,False,5076.2
+110,2022-10-02,steady trend,2021-03-26,moved up,False,5033.2
+110,2022-11-01,steady trend,2021-05-30,moved up,False,5082.41
+110,2022-12-01,no recent change,2021-03-26,moved up,False,4793.38
+111,2021-12-31,no recent change,,,False,1070.16
+111,2022-09-02,no recent change,,,False,995.27
+111,2022-10-02,no recent change,,,False,995.27
+111,2022-11-01,no recent change,,,False,988.39
+111,2022-12-01,no recent change,,,False,973.76
+112,2021-12-31,no recent change,,,False,1499.75
+112,2022-09-02,no recent change,,,False,1500.14
+112,2022-10-02,no recent change,,,False,1508.78
+112,2022-11-01,no recent change,,,False,1508.02
+112,2022-12-01,no recent change,,,False,1513.98
+113,2021-12-31,no recent change,,,False,-17.7
+113,2022-09-02,no recent change,,,False,-4.42
+113,2022-10-02,no recent change,,,False,-3.6
+113,2022-11-01,no recent change,,,False,-2.74
+113,2022-12-01,no recent change,,,False,-1.53
+114,2021-12-31,no recent change,,,False,294.12
+114,2022-09-02,no recent change,,,False,336.57
+114,2022-10-02,new level,2022-09-03,moved up,True,107.16
+114,2022-11-01,new level,2022-09-25,moved up,False,1542.02
+114,2022-12-01,new level,2022-09-25,moved up,False,1518.22
+115,2021-12-31,new level,2021-12-02,moved up,True,1643.96
+115,2022-09-02,new level,2022-07-29,moved up,False,5061.26
+115,2022-10-02,new level,2022-09-03,parked and left,True,3060.6
+115,2022-11-01,new level,2022-10-02,moved up,False,7866.28
+115,2022-12-01,new level,2022-10-12,moved up,False,7715.72
+116,2021-12-31,steady trend,,,False,23580.06
+116,2022-09-02,steady trend,,,False,28202.57
+116,2022-10-02,steady trend,,,False,28504.74
+116,2022-11-01,no recent change,,,False,31773.57
+116,2022-12-01,steady trend,,,False,32070.08
+117,2021-12-31,steady trend,,,False,28471.11
+117,2022-09-02,steady trend,,,False,30094.86
+117,2022-10-02,new level,2022-09-03,partial drop,True,48149.38
+117,2022-11-01,new level,2022-09-27,partial drop,False,30904.35
+117,2022-12-01,new level,2022-09-27,partial drop,False,31376.58
+118,2021-12-31,no recent change,,,False,706.65
+118,2022-09-02,no recent change,,,False,640.9
+118,2022-10-02,no recent change,,,False,634.79
+118,2022-11-01,no recent change,,,False,661.64
+118,2022-12-01,no recent change,,,False,657.52
+119,2021-12-31,no recent change,,,False,494.49
+119,2022-09-02,no recent change,,,False,550.33
+119,2022-10-02,no recent change,,,False,565.89
+119,2022-11-01,no recent change,,,False,579.91
+119,2022-12-01,no recent change,,,False,595.56
+120,2021-12-31,no recent change,,,False,-657.77
+120,2022-09-02,no recent change,,,False,-686.42
+120,2022-10-02,no recent change,,,False,-688.8
+120,2022-11-01,no recent change,,,False,-686.42
+120,2022-12-01,no recent change,,,False,-674.51
+121,2021-12-31,no recent change,,,False,4568.89
+121,2022-09-02,no recent change,,,False,3885.1
+121,2022-10-02,no recent change,,,False,3837.58
+121,2022-11-01,no recent change,,,False,3754.37
+121,2022-12-01,no recent change,,,False,3671.34
+122,2021-12-31,no recent change,2021-03-06,partial drop,False,603.1
+122,2022-09-02,no recent change,2021-07-14,partial drop,False,96.96
+122,2022-10-02,no recent change,2021-09-22,parked and left,False,72.25
+122,2022-11-01,no recent change,2021-09-22,parked and left,False,72.25
+122,2022-12-01,no recent change,2021-09-22,parked and left,False,65.58
+123,2021-12-31,no recent change,,,False,-26.44
+123,2022-09-02,no recent change,,,False,38.54
+123,2022-10-02,no recent change,,,False,44.34
+123,2022-11-01,new level,2022-10-03,moved up,True,133.03
+123,2022-12-01,no recent change,,,False,52.95
+124,2021-12-31,no recent change,,,False,-78.41
+124,2022-09-02,no recent change,,,False,-52.66
+124,2022-10-02,no recent change,,,False,-50.05
+124,2022-11-01,new level,2022-09-17,moved up,False,16.74
+124,2022-12-01,new level,2022-09-17,moved up,False,16.74
+125,2021-12-31,no recent change,,,False,2886.73
+125,2022-09-02,no recent change,,,False,2883.4
+125,2022-10-02,no recent change,,,False,2862.69
+125,2022-11-01,no recent change,,,False,2819.72
+125,2022-12-01,no recent change,,,False,2792.13
+126,2021-12-31,new level,2021-12-02,moved up,True,182.96
+126,2022-09-02,no recent change,2020-10-22,parked and left,False,-28.79
+126,2022-10-02,new level,2022-09-02,moved up,False,395.84
+126,2022-11-01,new level,2022-10-03,parked and left,True,326.94
+126,2022-12-01,new level,2022-11-02,parked and left,True,490.69
+127,2021-12-31,no recent change,2020-06-24,partial drop,False,1804.21
+127,2022-09-02,no recent change,2020-06-24,partial drop,False,1698.44
+127,2022-10-02,no recent change,2020-06-24,partial drop,False,1725.06
+127,2022-11-01,no recent change,2020-06-24,partial drop,False,1725.06
+127,2022-12-01,no recent change,2020-06-24,partial drop,False,1666.0
+128,2021-12-31,no recent change,2020-06-14,partial drop,False,262.7
+128,2022-09-02,no recent change,2020-06-14,partial drop,False,256.83
+128,2022-10-02,no recent change,2020-06-14,partial drop,False,256.97
+128,2022-11-01,no recent change,2020-06-14,partial drop,False,257.85
+128,2022-12-01,no recent change,2020-06-14,partial drop,False,261.38
+129,2021-12-31,new level,2021-12-02,moved up,True,408.54
+129,2022-09-02,no recent change,,,False,196.48
+129,2022-10-02,no recent change,,,False,197.95
+129,2022-11-01,no recent change,,,False,199.45
+129,2022-12-01,no recent change,,,False,204.32
+130,2021-12-31,steady trend,,,False,16191.64
+130,2022-09-02,no recent change,2021-12-16,moved up,False,31947.59
+130,2022-10-02,no recent change,2021-12-16,moved up,False,32067.88
+130,2022-11-01,no recent change,2021-12-16,moved up,False,32250.0
+130,2022-12-01,no recent change,2021-12-21,moved up,False,32856.6
+131,2021-12-31,no recent change,2020-12-01,moved up,False,1505.0
+131,2022-09-02,no recent change,2020-12-01,moved up,False,1101.86
+131,2022-10-02,no recent change,2020-12-01,moved up,False,1031.5
+131,2022-11-01,no recent change,2020-12-01,moved up,False,983.77
+131,2022-12-01,no recent change,2020-12-01,moved up,False,983.77
+132,2021-12-31,no recent change,,,False,399.4
+132,2022-09-02,no recent change,,,False,534.39
+132,2022-10-02,no recent change,,,False,573.84
+132,2022-11-01,steady trend,,,False,551.24
+132,2022-12-01,no recent change,,,False,548.65
+133,2021-12-31,no recent change,2021-01-10,moved up,False,6862.75
+133,2022-09-02,no recent change,2021-01-10,moved up,False,5906.45
+133,2022-10-02,no recent change,2021-01-10,moved up,False,5859.97
+133,2022-11-01,no recent change,2021-01-10,moved up,False,5789.55
+133,2022-12-01,no recent change,2021-01-10,moved up,False,5738.32
+134,2021-12-31,new level,2021-12-01,moved up,False,638.25
+134,2022-09-02,no recent change,2020-04-15,partial drop,False,-90.92
+134,2022-10-02,new level,2022-09-03,moved up,True,-16.42
+134,2022-11-01,new level,2022-10-03,moved up,True,3.12
+134,2022-12-01,no recent change,2020-04-15,partial drop,False,-81.14
+135,2021-12-31,no recent change,2020-07-29,moved up,False,165.9
+135,2022-09-02,no recent change,2020-07-29,moved up,False,157.56
+135,2022-10-02,no recent change,2020-07-29,moved up,False,156.38
+135,2022-11-01,no recent change,2020-07-29,moved up,False,152.82
+135,2022-12-01,no recent change,2020-07-29,moved up,False,155.11
+136,2021-12-31,no recent change,,,False,6132.1
+136,2022-09-02,no recent change,,,False,6453.05
+136,2022-10-02,no recent change,,,False,6488.61
+136,2022-11-01,no recent change,,,False,6532.91
+136,2022-12-01,no recent change,,,False,6561.04
+137,2021-12-31,new level,2021-12-02,partial drop,True,9103.6
+137,2022-09-02,no recent change,2021-12-27,partial drop,False,6985.56
+137,2022-10-02,new level,2022-09-03,moved up,True,9028.44
+137,2022-11-01,new level,2022-09-28,moved up,False,11272.15
+137,2022-12-01,new level,2022-09-28,moved up,False,11840.21
+138,2021-12-31,no recent change,,,False,100.98
+138,2022-09-02,no recent change,,,False,135.3
+138,2022-10-02,no recent change,,,False,134.14
+138,2022-11-01,no recent change,,,False,133.41
+138,2022-12-01,no recent change,,,False,130.18
+139,2021-12-31,no recent change,,,False,14805.08
+139,2022-09-02,no recent change,2022-02-24,partial drop,False,7921.99
+139,2022-10-02,no recent change,2022-02-24,partial drop,False,7964.89
+139,2022-11-01,no recent change,2022-02-24,partial drop,False,7964.89
+139,2022-12-01,no recent change,2022-02-24,partial drop,False,8096.08
+140,2021-12-31,no recent change,,,False,11.52
+140,2022-09-02,no recent change,,,False,39.79
+140,2022-10-02,no recent change,,,False,32.7
+140,2022-11-01,no recent change,,,False,31.46
+140,2022-12-01,no recent change,,,False,35.97
+141,2021-12-31,no recent change,2021-04-20,partial drop,False,9449.42
+141,2022-09-02,no recent change,2021-04-20,partial drop,False,9724.32
+141,2022-10-02,no recent change,2021-04-20,partial drop,False,9738.64
+141,2022-11-01,no recent change,2021-04-20,partial drop,False,9832.29
+141,2022-12-01,no recent change,2021-04-20,partial drop,False,9851.15
+142,2021-12-31,no recent change,2020-07-14,moved up,False,-122.64
+142,2022-09-02,no recent change,2020-07-14,moved up,False,-93.3
+142,2022-10-02,no recent change,2020-07-14,moved up,False,-87.06
+142,2022-11-01,no recent change,2020-07-14,moved up,False,-71.69
+142,2022-12-01,no recent change,2020-07-14,moved up,False,-65.96
+143,2021-12-31,no recent change,2020-06-29,moved up,False,4362.02
+143,2022-09-02,no recent change,2020-06-29,moved up,False,3693.43
+143,2022-10-02,no recent change,2020-06-29,moved up,False,3645.32
+143,2022-11-01,no recent change,2020-06-29,moved up,False,3622.05
+143,2022-12-01,no recent change,2020-06-29,moved up,False,3551.82
+144,2021-12-31,no recent change,,,False,59.87
+144,2022-09-02,no recent change,,,False,78.57
+144,2022-10-02,no recent change,,,False,79.36
+144,2022-11-01,no recent change,,,False,84.3
+144,2022-12-01,no recent change,,,False,97.57
+145,2021-12-31,no recent change,,,False,31108.06
+145,2022-09-02,no recent change,,,False,30734.66
+145,2022-10-02,no recent change,,,False,30709.72
+145,2022-11-01,no recent change,,,False,30674.7
+145,2022-12-01,no recent change,,,False,30571.62
+146,2021-12-31,new level,2021-07-24,partial drop,False,1393.54
+146,2022-09-02,no recent change,2021-07-24,partial drop,False,2095.78
+146,2022-10-02,no recent change,2021-07-24,partial drop,False,2160.02
+146,2022-11-01,new level,2022-10-02,partial drop,False,864.83
+146,2022-12-01,new level,2022-10-12,partial drop,False,1519.42
+147,2021-12-31,no recent change,,,False,352.96
+147,2022-09-02,no recent change,,,False,330.7
+147,2022-10-02,new level,2022-09-03,moved up,True,295.46
+147,2022-11-01,new level,2022-09-22,moved up,False,2047.15
+147,2022-12-01,new level,2022-11-02,parked and left,True,808.48
+148,2021-12-31,new level,2021-07-04,partial drop,False,2637.67
+148,2022-09-02,no recent change,2021-07-04,partial drop,False,3607.54
+148,2022-10-02,no recent change,2021-07-04,partial drop,False,3715.29
+148,2022-11-01,no recent change,2021-07-04,partial drop,False,3727.47
+148,2022-12-01,no recent change,2021-07-04,partial drop,False,3668.34
+149,2021-12-31,new level,2021-11-21,moved up,False,8378.91
+149,2022-09-02,new level,2022-07-19,moved up,False,9929.2
+149,2022-10-02,new level,2022-07-19,moved up,False,8973.94
+149,2022-11-01,new level,2022-07-19,moved up,False,7767.33
+149,2022-12-01,no recent change,,,False,4120.26
+150,2021-12-31,no recent change,,,False,-753.49
+150,2022-09-02,no recent change,,,False,-631.8
+150,2022-10-02,no recent change,,,False,-618.18
+150,2022-11-01,no recent change,,,False,-617.7
+150,2022-12-01,no recent change,,,False,-617.62
+151,2021-12-31,no recent change,,,False,-20.81
+151,2022-09-02,new level,2022-07-04,partial drop,False,155.62
+151,2022-10-02,new level,2022-07-04,partial drop,False,127.92
+151,2022-11-01,no recent change,,,False,20.19
+151,2022-12-01,new level,2022-11-02,moved up,True,208.16
+152,2021-12-31,steady trend,,,False,88569.63
+152,2022-09-02,drained and stopped,2022-08-03,drained and stopped,False,-7230.38
+152,2022-10-02,drained and stopped,2022-08-03,drained and stopped,False,-7271.75
+152,2022-11-01,drained and stopped,2022-08-03,drained and stopped,False,-7540.58
+152,2022-12-01,drained and stopped,2022-08-03,drained and stopped,False,-7540.58
+153,2021-12-31,no recent change,,,False,-74.23
+153,2022-09-02,no recent change,,,False,-62.14
+153,2022-10-02,no recent change,,,False,-59.42
+153,2022-11-01,new level,2022-10-03,moved up,True,154.65
+153,2022-12-01,new level,2022-07-24,parked and left,False,70.52
+154,2021-12-31,no recent change,,,False,10399.5
+154,2022-09-02,new level,2022-06-19,partial drop,False,3444.26
+154,2022-10-02,new level,2022-06-19,partial drop,False,3308.36
+154,2022-11-01,new level,2022-06-19,partial drop,False,3005.4
+154,2022-12-01,new level,2022-06-19,partial drop,False,2937.31
+155,2021-12-31,no recent change,2020-04-15,partial drop,False,305.14
+155,2022-09-02,no recent change,2020-04-15,partial drop,False,342.92
+155,2022-10-02,no recent change,2020-04-15,partial drop,False,356.22
+155,2022-11-01,no recent change,2020-04-15,partial drop,False,362.35
+155,2022-12-01,no recent change,2020-04-15,partial drop,False,367.75
+156,2021-12-31,no recent change,,,False,-47.87
+156,2022-09-02,no recent change,,,False,-31.92
+156,2022-10-02,no recent change,,,False,-28.08
+156,2022-11-01,no recent change,,,False,-22.6
+156,2022-12-01,no recent change,,,False,-18.0
+157,2021-12-31,no recent change,2020-08-18,partial drop,False,97.41
+157,2022-09-02,no recent change,2020-08-18,partial drop,False,83.59
+157,2022-10-02,no recent change,2020-08-18,partial drop,False,81.24
+157,2022-11-01,no recent change,2020-08-18,partial drop,False,83.59
+157,2022-12-01,no recent change,2020-08-18,partial drop,False,85.28
+158,2021-12-31,new level,2021-10-07,moved up,False,1014.84
+158,2022-09-02,no recent change,2021-10-07,moved up,False,658.09
+158,2022-10-02,no recent change,2021-10-07,moved up,False,620.55
+158,2022-11-01,no recent change,2021-10-07,moved up,False,610.44
+158,2022-12-01,no recent change,2021-10-07,moved up,False,553.31
+159,2021-12-31,no recent change,,,False,523.16
+159,2022-09-02,no recent change,,,False,512.16
+159,2022-10-02,no recent change,,,False,504.83
+159,2022-11-01,no recent change,,,False,492.58
+159,2022-12-01,no recent change,,,False,480.1
+160,2021-12-31,no recent change,,,False,1169.01
+160,2022-09-02,no recent change,,,False,1273.28
+160,2022-10-02,no recent change,,,False,1295.04
+160,2022-11-01,no recent change,,,False,1295.04
+160,2022-12-01,no recent change,,,False,1273.28
+161,2021-12-31,no recent change,,,False,188.24
+161,2022-09-02,new level,2022-08-04,moved up,True,-76.82
+161,2022-10-02,new level,2022-09-01,moved up,False,670.72
+161,2022-11-01,new level,2022-10-03,parked and left,True,13.56
+161,2022-12-01,no recent change,,,False,8.36
+162,2021-12-31,no recent change,,,False,248.45
+162,2022-09-02,no recent change,,,False,230.04
+162,2022-10-02,no recent change,,,False,230.04
+162,2022-11-01,no recent change,,,False,244.42
+162,2022-12-01,no recent change,,,False,240.52
+163,2021-12-31,new level,2021-12-02,moved up,True,-231.83
+163,2022-09-02,no recent change,,,False,-319.12
+163,2022-10-02,no recent change,,,False,-321.87
+163,2022-11-01,no recent change,,,False,-321.83
+163,2022-12-01,no recent change,,,False,-302.57
+164,2021-12-31,new level,2021-12-01,moved up,False,527.92
+164,2022-09-02,new level,2022-08-04,moved up,True,259.15
+164,2022-10-02,new level,2022-08-28,moved up,False,3882.38
+164,2022-11-01,new level,2022-08-28,moved up,False,3712.62
+164,2022-12-01,new level,2022-11-01,partial drop,False,2610.71
+165,2021-12-31,steady trend,,,False,5007.99
+165,2022-09-02,steady trend,2021-12-26,moved up,False,13836.46
+165,2022-10-02,new level,2022-09-02,parked and left,False,9298.05
+165,2022-11-01,new level,2022-09-12,parked and left,False,9653.74
+165,2022-12-01,new level,2022-09-12,parked and left,False,9807.13
+166,2021-12-31,no recent change,,,False,543.74
+166,2022-09-02,no recent change,,,False,523.55
+166,2022-10-02,no recent change,,,False,520.77
+166,2022-11-01,no recent change,,,False,517.81
+166,2022-12-01,new level,2022-11-02,moved up,True,242.7
+167,2021-12-31,new level,2021-12-02,moved up,True,310.09
+167,2022-09-02,no recent change,,,False,1530.04
+167,2022-10-02,no recent change,,,False,1497.35
+167,2022-11-01,no recent change,,,False,1497.35
+167,2022-12-01,no recent change,,,False,1490.15
+168,2021-12-31,no recent change,,,False,-333.92
+168,2022-09-02,no recent change,,,False,-366.33
+168,2022-10-02,new level,2022-09-02,moved up,False,67.71
+168,2022-11-01,no recent change,,,False,-366.33
+168,2022-12-01,no recent change,,,False,-372.44
+169,2021-12-31,no recent change,2021-02-24,moved up,False,14014.5
+169,2022-09-02,no recent change,2021-02-24,moved up,False,10022.37
+169,2022-10-02,no recent change,2021-02-24,moved up,False,9681.88
+169,2022-11-01,no recent change,2021-02-24,moved up,False,9057.69
+169,2022-12-01,no recent change,2021-02-24,moved up,False,8668.0
+170,2021-12-31,new level,2021-07-24,"drained, still active",False,230.61
+170,2022-09-02,no recent change,2021-07-24,"drained, still active",False,748.9
+170,2022-10-02,no recent change,2021-07-24,"drained, still active",False,860.77
+170,2022-11-01,new level,2022-10-03,moved up,True,3812.49
+170,2022-12-01,new level,2022-10-22,moved up,False,10585.49
+171,2021-12-31,no recent change,,,False,22497.31
+171,2022-09-02,no recent change,,,False,9291.7
+171,2022-10-02,no recent change,,,False,10301.71
+171,2022-11-01,no recent change,,,False,11008.82
+171,2022-12-01,no recent change,,,False,11008.82
+172,2021-12-31,no recent change,,,False,34968.11
+172,2022-09-02,no recent change,,,False,37211.63
+172,2022-10-02,no recent change,,,False,37346.33
+172,2022-11-01,no recent change,,,False,37393.87
+172,2022-12-01,no recent change,,,False,37584.39
+173,2021-12-31,no recent change,2020-08-03,moved up,False,2838.66
+173,2022-09-02,no recent change,2020-08-03,moved up,False,2920.69
+173,2022-10-02,no recent change,2020-08-03,moved up,False,2939.89
+173,2022-11-01,no recent change,2020-08-03,moved up,False,2946.79
+173,2022-12-01,no recent change,2020-08-03,moved up,False,2956.2
+174,2021-12-31,new level,2021-11-16,parked and left,False,756.23
+174,2022-09-02,no recent change,2021-11-16,parked and left,False,479.93
+174,2022-10-02,no recent change,2021-11-16,parked and left,False,441.32
+174,2022-11-01,no recent change,2021-11-16,parked and left,False,412.13
+174,2022-12-01,no recent change,2021-11-16,parked and left,False,415.94
+175,2021-12-31,no recent change,,,False,708.69
+175,2022-09-02,no recent change,,,False,644.53
+175,2022-10-02,no recent change,,,False,665.02
+175,2022-11-01,no recent change,,,False,699.98
+175,2022-12-01,no recent change,,,False,722.23
+176,2021-12-31,no recent change,,,False,60.68
+176,2022-09-02,no recent change,,,False,50.02
+176,2022-10-02,no recent change,,,False,50.02
+176,2022-11-01,no recent change,,,False,50.27
+176,2022-12-01,no recent change,,,False,59.24
+177,2021-12-31,new level,2021-07-04,partial drop,False,17661.64
+177,2022-09-02,no recent change,2021-07-04,partial drop,False,16701.51
+177,2022-10-02,no recent change,2021-07-04,partial drop,False,16984.25
+177,2022-11-01,no recent change,2021-07-04,partial drop,False,17616.24
+177,2022-12-01,no recent change,2021-07-04,partial drop,False,17005.28
+178,2021-12-31,no recent change,,,False,188.58
+178,2022-09-02,no recent change,,,False,134.71
+178,2022-10-02,no recent change,,,False,134.71
+178,2022-11-01,no recent change,,,False,159.9
+178,2022-12-01,no recent change,,,False,164.39
+179,2021-12-31,no recent change,,,False,127.36
+179,2022-09-02,no recent change,,,False,124.52
+179,2022-10-02,no recent change,,,False,121.14
+179,2022-11-01,no recent change,2021-06-19,partial drop,False,91.21
+179,2022-12-01,no recent change,2021-06-19,partial drop,False,91.21
+180,2021-12-31,no recent change,,,False,536.55
+180,2022-09-02,no recent change,,,False,680.14
+180,2022-10-02,no recent change,,,False,670.5
+180,2022-11-01,no recent change,,,False,666.73
+180,2022-12-01,no recent change,,,False,663.92
+181,2021-12-31,no recent change,2021-06-24,parked and left,False,11745.81
+181,2022-09-02,no recent change,2021-06-24,parked and left,False,13506.42
+181,2022-10-02,no recent change,2021-06-24,parked and left,False,12739.95
+181,2022-11-01,no recent change,2021-06-24,parked and left,False,12397.21
+181,2022-12-01,no recent change,2021-06-24,parked and left,False,12397.21
+182,2021-12-31,steady trend,,,False,492.04
+182,2022-09-02,no recent change,,,False,1660.62
+182,2022-10-02,no recent change,,,False,1814.58
+182,2022-11-01,no recent change,,,False,1988.51
+182,2022-12-01,no recent change,,,False,2061.54
+183,2021-12-31,no recent change,,,False,127.55
+183,2022-09-02,no recent change,,,False,134.11
+183,2022-10-02,no recent change,,,False,140.78
+183,2022-11-01,no recent change,,,False,141.31
+183,2022-12-01,no recent change,,,False,144.06
+184,2021-12-31,no recent change,,,False,-1505.23
+184,2022-09-02,no recent change,,,False,-1608.12
+184,2022-10-02,no recent change,,,False,-1678.18
+184,2022-11-01,no recent change,,,False,-1736.41
+184,2022-12-01,no recent change,,,False,-1749.16
+185,2021-12-31,no recent change,,,False,-1054.93
+185,2022-09-02,no recent change,,,False,-1017.77
+185,2022-10-02,no recent change,,,False,-1020.47
+185,2022-11-01,no recent change,,,False,-1017.98
+185,2022-12-01,no recent change,,,False,-1019.02
+186,2021-12-31,no recent change,,,False,27.27
+186,2022-09-02,no recent change,,,False,28.69
+186,2022-10-02,no recent change,,,False,28.74
+186,2022-11-01,no recent change,,,False,29.33
+186,2022-12-01,no recent change,,,False,30.02
+187,2021-12-31,no recent change,,,False,249.26
+187,2022-09-02,no recent change,,,False,267.08
+187,2022-10-02,no recent change,,,False,266.72
+187,2022-11-01,no recent change,,,False,267.23
+187,2022-12-01,no recent change,,,False,268.98
+188,2021-12-31,new level,2021-12-01,moved up,False,5190.86
+188,2022-09-02,new level,2022-08-03,moved up,False,1770.74
+188,2022-10-02,no recent change,2022-02-14,parked and left,False,-239.63
+188,2022-11-01,new level,2022-10-02,moved up,False,1920.72
+188,2022-12-01,no recent change,2022-02-14,parked and left,False,-91.25
+189,2021-12-31,no recent change,,,False,-29.94
+189,2022-09-02,new level,2022-08-04,moved up,True,304.0
+189,2022-10-02,no recent change,,,False,-8.88
+189,2022-11-01,no recent change,,,False,-6.38
+189,2022-12-01,no recent change,,,False,2.62
+190,2021-12-31,no recent change,,,False,897.39
+190,2022-09-02,new level,2022-08-04,moved up,True,9482.49
+190,2022-10-02,new level,2022-09-03,moved up,True,10696.71
+190,2022-11-01,new level,2022-09-17,moved up,False,13854.26
+190,2022-12-01,new level,2022-09-17,moved up,False,13854.26
+191,2021-12-31,no recent change,,,False,73.34
+191,2022-09-02,no recent change,,,False,87.17
+191,2022-10-02,no recent change,,,False,87.85
+191,2022-11-01,no recent change,,,False,88.59
+191,2022-12-01,no recent change,,,False,89.99
+192,2021-12-31,new level,2021-11-26,moved up,False,2829307.11
+192,2022-09-02,new level,2022-08-04,partial drop,True,6139909.38
+192,2022-10-02,new level,2022-09-03,partial drop,True,5774226.37
+192,2022-11-01,new level,2022-06-04,moved up,False,5753579.02
+192,2022-12-01,new level,2022-11-01,moved up,False,6828067.82
+193,2021-12-31,no recent change,,,False,917.84
+193,2022-09-02,no recent change,,,False,949.61
+193,2022-10-02,no recent change,,,False,937.0
+193,2022-11-01,no recent change,,,False,949.19
+193,2022-12-01,no recent change,,,False,957.1
+194,2021-12-31,no recent change,,,False,634.08
+194,2022-09-02,no recent change,,,False,517.92
+194,2022-10-02,no recent change,,,False,512.13
+194,2022-11-01,no recent change,,,False,491.89
+194,2022-12-01,no recent change,,,False,490.62
+195,2021-12-31,new level,2021-08-08,parked and left,False,-73.09
+195,2022-09-02,no recent change,2021-08-08,parked and left,False,-41.48
+195,2022-10-02,no recent change,2021-08-08,parked and left,False,-41.48
+195,2022-11-01,no recent change,2021-08-08,parked and left,False,-39.13
+195,2022-12-01,no recent change,2021-08-08,parked and left,False,-24.55
+196,2021-12-31,no recent change,,,False,125.68
+196,2022-09-02,no recent change,,,False,122.47
+196,2022-10-02,no recent change,,,False,119.36
+196,2022-11-01,no recent change,,,False,108.84
+196,2022-12-01,no recent change,,,False,103.72
+197,2021-12-31,no recent change,,,False,5.89
+197,2022-09-02,no recent change,2021-03-16,partial drop,False,-26.8
+197,2022-10-02,no recent change,2021-03-16,partial drop,False,-22.75
+197,2022-11-01,no recent change,2021-04-15,parked and left,False,-22.75
+197,2022-12-01,no recent change,2021-04-15,parked and left,False,-12.9
+198,2021-12-31,no recent change,,,False,378.2
+198,2022-09-02,no recent change,,,False,444.75
+198,2022-10-02,new level,2022-09-03,moved up,True,1302.24
+198,2022-11-01,no recent change,,,False,459.54
+198,2022-12-01,no recent change,,,False,464.97
+199,2021-12-31,no recent change,,,False,16965.25
+199,2022-09-02,no recent change,2021-10-17,parked and left,False,17073.06
+199,2022-10-02,no recent change,2021-10-17,parked and left,False,17419.16
+199,2022-11-01,no recent change,2021-10-17,parked and left,False,17579.25
+199,2022-12-01,no recent change,2021-10-17,parked and left,False,18379.6
+200,2021-12-31,no recent change,,,False,22.51
+200,2022-09-02,no recent change,,,False,36.18
+200,2022-10-02,no recent change,,,False,38.05
+200,2022-11-01,no recent change,,,False,41.72
+200,2022-12-01,no recent change,,,False,41.78
+201,2021-12-31,no recent change,2020-10-02,moved up,False,3448.71
+201,2022-09-02,no recent change,2020-10-02,moved up,False,3530.13
+201,2022-10-02,no recent change,2020-10-02,moved up,False,3554.87
+201,2022-11-01,no recent change,2020-10-02,moved up,False,3567.21
+201,2022-12-01,no recent change,2020-10-02,moved up,False,3589.46
+202,2021-12-31,new level,2021-09-12,parked and left,False,7816.01
+202,2022-09-02,no recent change,2021-09-12,parked and left,False,7331.39
+202,2022-10-02,no recent change,2021-09-12,parked and left,False,7319.97
+202,2022-11-01,no recent change,2021-09-12,parked and left,False,7276.27
+202,2022-12-01,no recent change,2021-09-12,parked and left,False,7273.53
+203,2021-12-31,no recent change,2021-05-30,partial drop,False,1002.64
+203,2022-09-02,no recent change,2021-05-30,partial drop,False,371.11
+203,2022-10-02,no recent change,2021-05-30,partial drop,False,358.27
+203,2022-11-01,no recent change,2021-05-30,partial drop,False,346.62
+203,2022-12-01,no recent change,2021-05-30,partial drop,False,323.32
+204,2021-12-31,no recent change,2020-03-06,moved up,False,15904.99
+204,2022-09-02,no recent change,2021-12-16,parked and left,False,475.48
+204,2022-10-02,no recent change,2021-12-16,parked and left,False,474.69
+204,2022-11-01,no recent change,2021-12-16,parked and left,False,452.61
+204,2022-12-01,no recent change,2021-12-16,parked and left,False,452.61
+205,2021-12-31,no recent change,2020-04-10,moved up,False,6194.6
+205,2022-09-02,no recent change,2020-04-10,moved up,False,7104.12
+205,2022-10-02,no recent change,2020-04-10,moved up,False,7626.18
+205,2022-11-01,no recent change,2020-04-10,moved up,False,7997.46
+205,2022-12-01,no recent change,2020-04-10,moved up,False,8104.64
+206,2021-12-31,no recent change,,,False,438.91
+206,2022-09-02,no recent change,,,False,424.21
+206,2022-10-02,no recent change,,,False,408.55
+206,2022-11-01,no recent change,,,False,408.55
+206,2022-12-01,no recent change,,,False,402.08
+207,2021-12-31,new level,2021-11-01,partial drop,False,2974.76
+207,2022-09-02,no recent change,2021-10-22,partial drop,False,2228.85
+207,2022-10-02,no recent change,2021-10-22,partial drop,False,2109.1
+207,2022-11-01,steady trend,2021-10-22,partial drop,False,2014.8
+207,2022-12-01,steady trend,2021-10-22,partial drop,False,1771.57
+208,2021-12-31,no recent change,,,False,4048.38
+208,2022-09-02,no recent change,,,False,4048.38
+208,2022-10-02,no recent change,,,False,4048.38
+208,2022-11-01,no recent change,,,False,4048.38
+208,2022-12-01,no recent change,,,False,4048.38
+209,2021-12-31,no recent change,2020-10-12,"drained, still active",False,670.96
+209,2022-09-02,no recent change,2020-10-12,"drained, still active",False,871.14
+209,2022-10-02,no recent change,2020-10-12,"drained, still active",False,909.61
+209,2022-11-01,no recent change,2020-10-12,"drained, still active",False,970.25
+209,2022-12-01,no recent change,2020-10-12,"drained, still active",False,969.38
+210,2021-12-31,no recent change,,,False,342.07
+210,2022-09-02,no recent change,,,False,344.36
+210,2022-10-02,no recent change,,,False,342.29
+210,2022-11-01,no recent change,,,False,330.94
+210,2022-12-01,new level,2022-11-02,moved up,True,301.82
+211,2021-12-31,no recent change,,,False,-408.08
+211,2022-09-02,no recent change,,,False,-314.54
+211,2022-10-02,no recent change,,,False,-281.39
+211,2022-11-01,no recent change,,,False,-264.24
+211,2022-12-01,no recent change,,,False,-255.68
+212,2021-12-31,no recent change,,,False,3710.3
+212,2022-09-02,new level,2022-04-20,moved up,False,8598.19
+212,2022-10-02,no recent change,,,False,4040.45
+212,2022-11-01,no recent change,,,False,4024.11
+212,2022-12-01,no recent change,,,False,4014.32
+213,2021-12-31,no recent change,,,False,9981.74
+213,2022-09-02,no recent change,,,False,9797.91
+213,2022-10-02,no recent change,,,False,9981.74
+213,2022-11-01,no recent change,,,False,10102.17
+213,2022-12-01,no recent change,,,False,10188.23
+214,2021-12-31,no recent change,,,False,820.37
+214,2022-09-02,no recent change,,,False,829.02
+214,2022-10-02,no recent change,,,False,838.58
+214,2022-11-01,no recent change,,,False,829.02
+214,2022-12-01,no recent change,,,False,814.32
+215,2021-12-31,new level,2021-07-13,moved up,False,26642.92
+215,2022-09-02,no recent change,2021-07-13,moved up,False,30527.51
+215,2022-10-02,no recent change,2021-07-13,moved up,False,30663.84
+215,2022-11-01,no recent change,2021-07-13,moved up,False,31035.42
+215,2022-12-01,new level,2022-11-02,partial drop,True,36567.86
+216,2021-12-31,no recent change,,,False,57.72
+216,2022-09-02,no recent change,,,False,33.67
+216,2022-10-02,no recent change,,,False,28.54
+216,2022-11-01,no recent change,,,False,30.44
+216,2022-12-01,no recent change,,,False,27.74
+217,2021-12-31,no recent change,2021-05-30,partial drop,False,8461.34
+217,2022-09-02,new level,2022-08-03,moved up,False,4762.0
+217,2022-10-02,new level,2022-08-28,partial drop,False,2251.9
+217,2022-11-01,new level,2022-10-03,moved up,True,2146.01
+217,2022-12-01,new level,2022-10-22,moved up,False,6996.05
+218,2021-12-31,no recent change,,,False,-236.84
+218,2022-09-02,no recent change,,,False,-160.65
+218,2022-10-02,no recent change,,,False,-162.31
+218,2022-11-01,no recent change,,,False,-152.66
+218,2022-12-01,no recent change,,,False,-144.71
+219,2021-12-31,new level,2021-11-06,parked and left,False,1348.35
+219,2022-09-02,no recent change,2021-11-06,parked and left,False,1434.03
+219,2022-10-02,no recent change,2021-11-06,parked and left,False,1415.6
+219,2022-11-01,no recent change,2021-11-06,parked and left,False,1435.61
+219,2022-12-01,no recent change,2021-11-06,parked and left,False,1418.07
+220,2021-12-31,no recent change,,,False,18613.53
+220,2022-09-02,no recent change,2022-03-01,partial drop,False,7495.93
+220,2022-10-02,no recent change,2022-03-01,partial drop,False,7551.16
+220,2022-11-01,no recent change,2022-03-01,partial drop,False,7942.25
+220,2022-12-01,no recent change,2022-03-01,partial drop,False,7951.61
+221,2021-12-31,new level,2021-09-02,partial drop,False,147959.23
+221,2022-09-02,steady trend,2021-09-02,partial drop,False,140745.3
+221,2022-10-02,new level,2022-09-03,partial drop,True,124510.33
+221,2022-11-01,steady trend,2021-09-02,partial drop,False,138459.0
+221,2022-12-01,steady trend,2021-09-02,partial drop,False,137696.59
+222,2021-12-31,no recent change,2020-11-26,parked and left,False,53.64
+222,2022-09-02,no recent change,2020-11-26,parked and left,False,24.91
+222,2022-10-02,no recent change,2020-11-26,parked and left,False,24.46
+222,2022-11-01,no recent change,2020-11-26,parked and left,False,14.15
+222,2022-12-01,no recent change,2020-11-26,parked and left,False,6.41
+223,2021-12-31,no recent change,,,False,-312.45
+223,2022-09-02,no recent change,,,False,-264.92
+223,2022-10-02,no recent change,,,False,-263.58
+223,2022-11-01,no recent change,,,False,-266.38
+223,2022-12-01,no recent change,,,False,-255.44
+224,2021-12-31,no recent change,,,False,183.44
+224,2022-09-02,no recent change,,,False,270.81
+224,2022-10-02,no recent change,,,False,281.93
+224,2022-11-01,new level,2022-10-03,moved up,True,577.49
+224,2022-12-01,no recent change,,,False,303.94
+225,2021-12-31,no recent change,,,False,-639.72
+225,2022-09-02,no recent change,,,False,-584.68
+225,2022-10-02,no recent change,,,False,-579.88
+225,2022-11-01,no recent change,,,False,-567.04
+225,2022-12-01,no recent change,,,False,-556.02
+226,2021-12-31,new level,2021-12-02,moved up,True,62.97
+226,2022-09-02,no recent change,,,False,-21.17
+226,2022-10-02,new level,2022-09-03,moved up,True,18.96
+226,2022-11-01,new level,2022-10-03,moved up,True,72.34
+226,2022-12-01,no recent change,,,False,-1.86
+227,2021-12-31,no recent change,2020-09-27,"drained, still active",False,4292.76
+227,2022-09-02,no recent change,2020-09-27,"drained, still active",False,3896.06
+227,2022-10-02,no recent change,2020-09-27,"drained, still active",False,3915.34
+227,2022-11-01,no recent change,2020-09-27,"drained, still active",False,3924.66
+227,2022-12-01,no recent change,2020-09-27,"drained, still active",False,3958.74
+228,2021-12-31,no recent change,,,False,-121.43
+228,2022-09-02,new level,2022-08-04,moved up,True,8.9
+228,2022-10-02,new level,2022-09-03,moved up,True,26.37
+228,2022-11-01,no recent change,2021-01-05,parked and left,False,10.55
+228,2022-12-01,no recent change,,,False,-1.35
+229,2021-12-31,new level,2021-07-14,moved up,False,-82.71
+229,2022-09-02,new level,2022-04-05,moved up,False,-15.77
+229,2022-10-02,new level,2022-04-05,moved up,False,-7.71
+229,2022-11-01,new level,2022-10-03,moved up,True,22.99
+229,2022-12-01,no recent change,2022-04-05,moved up,False,5.81
+230,2021-12-31,no recent change,2021-04-05,moved up,False,1269.46
+230,2022-09-02,new level,2022-06-29,moved up,False,2034.14
+230,2022-10-02,new level,2022-06-29,moved up,False,1661.02
+230,2022-11-01,new level,2022-06-29,moved up,False,1524.89
+230,2022-12-01,new level,2022-06-29,moved up,False,1425.29
+231,2021-12-31,no recent change,2020-01-31,partial drop,False,11578.79
+231,2022-09-02,new level,2022-06-29,partial drop,False,27765.78
+231,2022-10-02,new level,2022-09-02,partial drop,False,13502.35
+231,2022-11-01,new level,2022-09-17,partial drop,False,8086.21
+231,2022-12-01,new level,2022-09-17,partial drop,False,8576.96
+232,2021-12-31,no recent change,2020-03-11,partial drop,False,8314.96
+232,2022-09-02,no recent change,2020-03-11,partial drop,False,8632.55
+232,2022-10-02,no recent change,2020-03-11,partial drop,False,8568.88
+232,2022-11-01,no recent change,2020-03-11,partial drop,False,8480.74
+232,2022-12-01,steady trend,2020-03-11,partial drop,False,8448.22
+233,2021-12-31,no recent change,,,False,270.19
+233,2022-09-02,no recent change,,,False,271.88
+233,2022-10-02,no recent change,,,False,268.5
+233,2022-11-01,no recent change,,,False,263.42
+233,2022-12-01,no recent change,,,False,268.5
+234,2021-12-31,no recent change,2021-05-25,moved up,False,177595.66
+234,2022-09-02,no recent change,2021-05-25,moved up,False,122650.6
+234,2022-10-02,no recent change,2021-05-25,moved up,False,119867.54
+234,2022-11-01,no recent change,2021-05-25,moved up,False,119666.39
+234,2022-12-01,no recent change,2021-05-25,moved up,False,112210.46
+235,2021-12-31,no recent change,,,False,-79.27
+235,2022-09-02,no recent change,,,False,-43.6
+235,2022-10-02,no recent change,,,False,-47.52
+235,2022-11-01,no recent change,,,False,-54.61
+235,2022-12-01,no recent change,,,False,-50.1
+236,2021-12-31,no recent change,,,False,905.44
+236,2022-09-02,no recent change,,,False,820.9
+236,2022-10-02,no recent change,,,False,798.61
+236,2022-11-01,no recent change,,,False,794.5
+236,2022-12-01,no recent change,,,False,778.53
+237,2021-12-31,no recent change,,,False,25.76
+237,2022-09-02,no recent change,,,False,32.1
+237,2022-10-02,no recent change,,,False,34.0
+237,2022-11-01,new level,2022-10-03,moved up,True,218.16
+237,2022-12-01,no recent change,,,False,37.23
+238,2021-12-31,no recent change,,,False,756.07
+238,2022-09-02,no recent change,,,False,1107.29
+238,2022-10-02,no recent change,,,False,1147.6
+238,2022-11-01,no recent change,,,False,1235.89
+238,2022-12-01,no recent change,,,False,1270.35
+239,2021-12-31,new level,2021-08-13,moved up,False,56338.79
+239,2022-09-02,no recent change,2021-08-13,moved up,False,56365.08
+239,2022-10-02,no recent change,2021-08-13,moved up,False,56800.43
+239,2022-11-01,no recent change,2021-08-13,moved up,False,56959.81
+239,2022-12-01,steady trend,2021-08-13,moved up,False,57148.06
+240,2021-12-31,no recent change,,,False,744.98
+240,2022-09-02,new level,2022-08-03,moved up,False,6511.23
+240,2022-10-02,no recent change,,,False,778.39
+240,2022-11-01,no recent change,,,False,786.48
+240,2022-12-01,no recent change,,,False,812.52
+241,2021-12-31,no recent change,,,False,-86.98
+241,2022-09-02,no recent change,,,False,-38.72
+241,2022-10-02,no recent change,,,False,-22.49
+241,2022-11-01,no recent change,,,False,-0.27
+241,2022-12-01,new level,2022-11-02,moved up,True,1288.98
+242,2021-12-31,steady trend,,,False,11656.94
+242,2022-09-02,no recent change,,,False,11114.04
+242,2022-10-02,no recent change,,,False,10980.46
+242,2022-11-01,no recent change,,,False,10708.26
+242,2022-12-01,no recent change,,,False,10463.94
+243,2021-12-31,new level,2021-07-14,partial drop,False,6108.33
+243,2022-09-02,new level,2022-06-24,"drained, still active",False,1468.76
+243,2022-10-02,new level,2022-06-24,"drained, still active",False,1674.21
+243,2022-11-01,new level,2022-06-24,"drained, still active",False,1866.59
+243,2022-12-01,new level,2022-06-24,"drained, still active",False,3071.64
+244,2021-12-31,new level,2021-12-02,parked and left,True,-306.61
+244,2022-09-02,new level,2022-07-24,parked and left,False,1267.64
+244,2022-10-02,new level,2022-09-03,parked and left,True,27.26
+244,2022-11-01,new level,2022-08-23,parked and left,False,191.04
+244,2022-12-01,new level,2022-08-23,parked and left,False,30.88
+245,2021-12-31,new level,2021-12-02,parked and left,True,4050.05
+245,2022-09-02,new level,2022-08-03,moved up,False,2381.1
+245,2022-10-02,new level,2022-08-08,moved up,False,2446.42
+245,2022-11-01,no recent change,,,False,639.48
+245,2022-12-01,no recent change,,,False,688.54
+246,2021-12-31,no recent change,,,False,1612.13
+246,2022-09-02,steady trend,,,False,2358.09
+246,2022-10-02,steady trend,,,False,2426.24
+246,2022-11-01,steady trend,,,False,2536.26
+246,2022-12-01,steady trend,,,False,2596.51
+247,2021-12-31,no recent change,,,False,672.08
+247,2022-09-02,no recent change,,,False,640.64
+247,2022-10-02,no recent change,,,False,634.92
+247,2022-11-01,no recent change,,,False,634.92
+247,2022-12-01,no recent change,,,False,634.88
+248,2021-12-31,new level,2021-12-02,moved up,True,954.43
+248,2022-09-02,no recent change,,,False,716.13
+248,2022-10-02,no recent change,,,False,722.8
+248,2022-11-01,no recent change,,,False,753.78
+248,2022-12-01,no recent change,,,False,770.44
+249,2021-12-31,no recent change,,,False,3666.68
+249,2022-09-02,no recent change,,,False,3288.7
+249,2022-10-02,no recent change,,,False,3218.54
+249,2022-11-01,no recent change,,,False,3187.28
+249,2022-12-01,no recent change,,,False,3188.08
+250,2021-12-31,no recent change,,,False,43016.26
+250,2022-09-02,no recent change,,,False,39580.66
+250,2022-10-02,no recent change,,,False,38484.61
+250,2022-11-01,no recent change,2021-04-25,moved up,False,52449.17
+250,2022-12-01,no recent change,2021-04-25,moved up,False,46981.08
+251,2021-12-31,no recent change,,,False,710.73
+251,2022-09-02,no recent change,,,False,686.48
+251,2022-10-02,no recent change,,,False,674.34
+251,2022-11-01,no recent change,,,False,661.82
+251,2022-12-01,no recent change,,,False,661.82
+252,2021-12-31,no recent change,,,False,-22.76
+252,2022-09-02,no recent change,,,False,-11.6
+252,2022-10-02,no recent change,,,False,-10.62
+252,2022-11-01,no recent change,,,False,-9.3
+252,2022-12-01,no recent change,,,False,-7.72
+253,2021-12-31,no recent change,2021-05-10,partial drop,False,1874.62
+253,2022-09-02,no recent change,2021-05-10,partial drop,False,1745.96
+253,2022-10-02,no recent change,2021-05-10,partial drop,False,1726.96
+253,2022-11-01,no recent change,2021-05-10,partial drop,False,1706.8
+253,2022-12-01,no recent change,2021-05-10,partial drop,False,1664.14
+254,2021-12-31,no recent change,,,False,368.09
+254,2022-09-02,no recent change,,,False,191.14
+254,2022-10-02,no recent change,,,False,179.15
+254,2022-11-01,no recent change,,,False,196.03
+254,2022-12-01,no recent change,,,False,234.61
+255,2021-12-31,new level,2021-12-01,moved up,False,129.33
+255,2022-09-02,new level,2022-07-19,partial drop,False,188.53
+255,2022-10-02,no recent change,,,False,23.2
+255,2022-11-01,no recent change,,,False,25.85
+255,2022-12-01,no recent change,,,False,29.07
+256,2021-12-31,no recent change,,,False,3783.95
+256,2022-09-02,no recent change,,,False,3851.49
+256,2022-10-02,no recent change,,,False,3873.76
+256,2022-11-01,no recent change,,,False,3874.37
+256,2022-12-01,no recent change,,,False,3874.37
+257,2021-12-31,no recent change,,,False,-322.48
+257,2022-09-02,no recent change,,,False,-241.55
+257,2022-10-02,no recent change,,,False,-234.72
+257,2022-11-01,no recent change,,,False,-216.8
+257,2022-12-01,no recent change,,,False,-193.55
+258,2021-12-31,no recent change,,,False,8158.02
+258,2022-09-02,no recent change,2021-02-04,parked and left,False,8256.88
+258,2022-10-02,no recent change,2021-02-04,parked and left,False,8551.35
+258,2022-11-01,no recent change,2021-02-04,parked and left,False,8868.37
+258,2022-12-01,no recent change,2021-02-04,parked and left,False,8987.96
+259,2021-12-31,no recent change,,,False,373.64
+259,2022-09-02,no recent change,,,False,390.1
+259,2022-10-02,no recent change,,,False,386.68
+259,2022-11-01,no recent change,,,False,383.97
+259,2022-12-01,new level,2022-11-02,moved up,True,153.63
+260,2021-12-31,no recent change,2021-01-25,partial drop,False,638.9
+260,2022-09-02,no recent change,2021-02-24,partial drop,False,410.21
+260,2022-10-02,no recent change,2021-02-24,partial drop,False,399.58
+260,2022-11-01,no recent change,2021-02-24,partial drop,False,394.4
+260,2022-12-01,no recent change,2021-02-24,partial drop,False,385.37
+261,2021-12-31,new level,2021-11-26,partial drop,False,1126.97
+261,2022-09-02,no recent change,2021-12-11,parked and left,False,247.55
+261,2022-10-02,no recent change,2021-12-11,parked and left,False,260.77
+261,2022-11-01,no recent change,2021-12-11,parked and left,False,255.1
+261,2022-12-01,no recent change,2021-12-11,parked and left,False,300.74
+262,2021-12-31,no recent change,,,False,36.79
+262,2022-09-02,no recent change,,,False,19.37
+262,2022-10-02,no recent change,,,False,19.64
+262,2022-11-01,no recent change,,,False,22.96
+262,2022-12-01,no recent change,,,False,34.4
+263,2021-12-31,no recent change,,,False,895.92
+263,2022-09-02,no recent change,,,False,473.63
+263,2022-10-02,no recent change,,,False,468.13
+263,2022-11-01,no recent change,,,False,461.48
+263,2022-12-01,no recent change,,,False,456.61
+264,2021-12-31,no recent change,,,False,3898.18
+264,2022-09-02,no recent change,,,False,2273.38
+264,2022-10-02,no recent change,,,False,2307.41
+264,2022-11-01,no recent change,,,False,2309.02
+264,2022-12-01,no recent change,2021-09-02,parked and left,False,1377.5
+265,2021-12-31,no recent change,,,False,13.84
+265,2022-09-02,no recent change,,,False,18.86
+265,2022-10-02,no recent change,,,False,18.29
+265,2022-11-01,no recent change,,,False,15.29
+265,2022-12-01,no recent change,,,False,17.35
+266,2021-12-31,no recent change,,,False,484.98
+266,2022-09-02,no recent change,,,False,416.57
+266,2022-10-02,no recent change,,,False,395.78
+266,2022-11-01,no recent change,,,False,400.67
+266,2022-12-01,no recent change,,,False,393.38
+267,2021-12-31,no recent change,,,False,114.72
+267,2022-09-02,new level,2022-08-04,moved up,True,478.13
+267,2022-10-02,no recent change,,,False,122.86
+267,2022-11-01,new level,2022-10-03,moved up,True,636.22
+267,2022-12-01,no recent change,,,False,148.32
+268,2021-12-31,no recent change,,,False,344.77
+268,2022-09-02,no recent change,,,False,329.93
+268,2022-10-02,no recent change,,,False,331.7
+268,2022-11-01,no recent change,,,False,331.98
+268,2022-12-01,no recent change,,,False,329.93
+269,2021-12-31,no recent change,,,False,62.55
+269,2022-09-02,new level,2022-05-25,partial drop,False,115.15
+269,2022-10-02,no recent change,,,False,64.36
+269,2022-11-01,new level,2022-10-03,moved up,True,14.78
+269,2022-12-01,no recent change,,,False,62.55
+270,2021-12-31,no recent change,,,False,-540.95
+270,2022-09-02,new level,2022-08-03,moved up,False,20551.66
+270,2022-10-02,new level,2022-09-03,parked and left,True,3988.11
+270,2022-11-01,new level,2022-10-03,parked and left,True,916.56
+270,2022-12-01,new level,2022-11-02,parked and left,True,30.12
+271,2021-12-31,no recent change,,,False,609.23
+271,2022-09-02,no recent change,,,False,690.39
+271,2022-10-02,no recent change,,,False,693.88
+271,2022-11-01,no recent change,,,False,672.19
+271,2022-12-01,no recent change,,,False,638.82
+272,2021-12-31,steady trend,,,False,9319.52
+272,2022-09-02,new level,2022-05-25,moved up,False,19055.74
+272,2022-10-02,new level,2022-09-02,partial drop,False,12717.45
+272,2022-11-01,new level,2022-09-12,partial drop,False,12355.46
+272,2022-12-01,new level,2022-09-12,partial drop,False,12383.0
+273,2021-12-31,no recent change,2020-05-15,partial drop,False,7275.0
+273,2022-09-02,no recent change,2021-07-14,partial drop,False,7179.76
+273,2022-10-02,no recent change,2021-07-14,partial drop,False,7259.84
+273,2022-11-01,no recent change,2021-07-14,partial drop,False,7354.1
+273,2022-12-01,no recent change,2021-07-14,partial drop,False,7421.17
+274,2021-12-31,no recent change,,,False,2211.86
+274,2022-09-02,no recent change,2021-12-26,partial drop,False,3320.29
+274,2022-10-02,no recent change,2021-12-26,partial drop,False,3209.22
+274,2022-11-01,no recent change,2021-12-26,partial drop,False,2952.19
+274,2022-12-01,no recent change,2021-12-26,partial drop,False,2833.99
+275,2021-12-31,no recent change,,,False,6890.14
+275,2022-09-02,no recent change,,,False,7341.88
+275,2022-10-02,no recent change,,,False,7552.43
+275,2022-11-01,new level,2022-06-24,moved up,False,17104.11
+275,2022-12-01,no recent change,,,False,7815.75
+276,2021-12-31,new level,2021-08-18,moved up,False,85771.68
+276,2022-09-02,no recent change,2021-08-18,moved up,False,87088.32
+276,2022-10-02,no recent change,2021-08-18,moved up,False,87246.16
+276,2022-11-01,no recent change,2021-08-18,moved up,False,87343.6
+276,2022-12-01,no recent change,2021-08-18,moved up,False,87570.15
+277,2021-12-31,no recent change,,,False,-103.62
+277,2022-09-02,no recent change,,,False,-80.26
+277,2022-10-02,no recent change,,,False,-79.7
+277,2022-11-01,no recent change,,,False,-66.76
+277,2022-12-01,no recent change,,,False,-61.23
+278,2021-12-31,no recent change,,,False,776.28
+278,2022-09-02,no recent change,,,False,826.16
+278,2022-10-02,no recent change,,,False,840.69
+278,2022-11-01,no recent change,,,False,837.49
+278,2022-12-01,no recent change,,,False,833.8
+279,2021-12-31,new level,2021-12-01,partial drop,False,-175.59
+279,2022-09-02,no recent change,,,False,-196.57
+279,2022-10-02,new level,2022-09-03,moved up,True,222.48
+279,2022-11-01,no recent change,,,False,-180.5
+279,2022-12-01,no recent change,,,False,-174.72
+280,2021-12-31,new level,2021-10-07,partial drop,False,11456.79
+280,2022-09-02,no recent change,,,False,13575.08
+280,2022-10-02,no recent change,,,False,13690.38
+280,2022-11-01,no recent change,,,False,13874.03
+280,2022-12-01,no recent change,,,False,13975.37
+281,2021-12-31,no recent change,,,False,319.63
+281,2022-09-02,new level,2022-08-04,partial drop,True,5178.14
+281,2022-10-02,new level,2022-08-18,partial drop,False,4395.24
+281,2022-11-01,new level,2022-10-03,moved up,True,4296.46
+281,2022-12-01,new level,2022-10-17,moved up,False,6690.09
+282,2021-12-31,no recent change,,,False,-726.3
+282,2022-09-02,no recent change,,,False,-684.91
+282,2022-10-02,no recent change,,,False,-681.21
+282,2022-11-01,no recent change,,,False,-673.97
+282,2022-12-01,no recent change,,,False,-672.94
+283,2021-12-31,no recent change,2021-04-10,"drained, still active",False,445.59
+283,2022-09-02,no recent change,2021-04-10,"drained, still active",False,563.84
+283,2022-10-02,no recent change,2021-04-10,"drained, still active",False,575.8
+283,2022-11-01,no recent change,2021-04-10,"drained, still active",False,592.59
+283,2022-12-01,no recent change,2021-04-10,"drained, still active",False,601.99
+284,2021-12-31,no recent change,,,False,224.51
+284,2022-09-02,no recent change,,,False,233.9
+284,2022-10-02,no recent change,,,False,232.02
+284,2022-11-01,no recent change,,,False,230.15
+284,2022-12-01,no recent change,,,False,233.9
+285,2021-12-31,no recent change,,,False,-61.91
+285,2022-09-02,no recent change,,,False,-13.23
+285,2022-10-02,no recent change,,,False,-9.94
+285,2022-11-01,new level,2022-10-03,moved up,True,55.72
+285,2022-12-01,new level,2022-11-02,moved up,True,132.56
+286,2021-12-31,no recent change,,,False,836.0
+286,2022-09-02,no recent change,,,False,903.87
+286,2022-10-02,no recent change,,,False,924.72
+286,2022-11-01,no recent change,,,False,908.05
+286,2022-12-01,no recent change,,,False,931.68
+287,2021-12-31,new level,2021-11-26,partial drop,False,6146.92
+287,2022-09-02,no recent change,2021-11-26,partial drop,False,5620.53
+287,2022-10-02,no recent change,2021-11-26,partial drop,False,5443.27
+287,2022-11-01,no recent change,2021-11-26,partial drop,False,5225.15
+287,2022-12-01,no recent change,2021-11-26,partial drop,False,5072.89
+288,2021-12-31,new level,2021-12-02,moved up,True,602.68
+288,2022-09-02,new level,2022-07-19,moved up,False,1169.53
+288,2022-10-02,no recent change,,,False,230.49
+288,2022-11-01,no recent change,,,False,230.49
+288,2022-12-01,no recent change,,,False,237.17
+289,2021-12-31,no recent change,,,False,232.12
+289,2022-09-02,no recent change,,,False,491.16
+289,2022-10-02,no recent change,,,False,549.84
+289,2022-11-01,no recent change,,,False,586.3
+289,2022-12-01,new level,2022-11-02,moved up,True,2041.34
+290,2021-12-31,no recent change,,,False,19.9
+290,2022-09-02,no recent change,2021-08-23,parked and left,False,177.49
+290,2022-10-02,no recent change,2021-08-23,parked and left,False,185.43
+290,2022-11-01,no recent change,2021-08-23,parked and left,False,190.49
+290,2022-12-01,no recent change,2021-08-23,parked and left,False,199.97
+291,2021-12-31,no recent change,2021-04-25,"drained, still active",False,11133.5
+291,2022-09-02,no recent change,2021-04-25,"drained, still active",False,11847.13
+291,2022-10-02,no recent change,2021-04-25,"drained, still active",False,12103.36
+291,2022-11-01,no recent change,2021-04-25,"drained, still active",False,12405.54
+291,2022-12-01,no recent change,2021-04-25,"drained, still active",False,12560.66
+292,2021-12-31,no recent change,,,False,10393.95
+292,2022-09-02,new level,2022-07-19,moved up,False,18134.07
+292,2022-10-02,new level,2022-09-03,moved up,True,17853.28
+292,2022-11-01,new level,2022-10-02,moved up,False,66276.31
+292,2022-12-01,new level,2022-10-07,moved up,False,69084.32
+293,2021-12-31,no recent change,,,False,106.21
+293,2022-09-02,no recent change,,,False,179.21
+293,2022-10-02,no recent change,,,False,192.87
+293,2022-11-01,no recent change,,,False,191.24
+293,2022-12-01,no recent change,,,False,190.39
+294,2021-12-31,no recent change,,,False,-1052.94
+294,2022-09-02,no recent change,,,False,-773.76
+294,2022-10-02,no recent change,,,False,-751.64
+294,2022-11-01,no recent change,,,False,-674.96
+294,2022-12-01,no recent change,,,False,-655.9
+295,2021-12-31,no recent change,,,False,579.15
+295,2022-09-02,no recent change,,,False,584.69
+295,2022-10-02,no recent change,,,False,584.69
+295,2022-11-01,no recent change,,,False,581.27
+295,2022-12-01,new level,2022-11-02,moved up,True,548.52
+296,2021-12-31,no recent change,,,False,181.17
+296,2022-09-02,no recent change,,,False,167.02
+296,2022-10-02,no recent change,,,False,161.04
+296,2022-11-01,no recent change,,,False,154.94
+296,2022-12-01,no recent change,,,False,154.94
+297,2021-12-31,no recent change,,,False,2.03
+297,2022-09-02,no recent change,,,False,-40.89
+297,2022-10-02,no recent change,,,False,-47.75
+297,2022-11-01,no recent change,,,False,-53.91
+297,2022-12-01,no recent change,,,False,-47.35
+298,2021-12-31,new level,2021-07-23,partial drop,False,2900.3
+298,2022-09-02,no recent change,2021-07-23,partial drop,False,2100.97
+298,2022-10-02,no recent change,2021-07-23,partial drop,False,2100.97
+298,2022-11-01,no recent change,2021-07-23,partial drop,False,2071.55
+298,2022-12-01,no recent change,2021-07-23,partial drop,False,1975.54
+299,2021-12-31,new level,2021-12-02,parked and left,True,6.4
+299,2022-09-02,new level,2022-08-03,moved up,False,569.59
+299,2022-10-02,new level,2022-07-24,moved up,False,673.61
+299,2022-11-01,new level,2022-07-04,parked and left,False,238.27
+299,2022-12-01,new level,2022-11-02,moved up,True,140.34
+300,2021-12-31,no recent change,,,False,397.09
+300,2022-09-02,no recent change,,,False,449.34
+300,2022-10-02,no recent change,,,False,468.29
+300,2022-11-01,no recent change,,,False,457.12
+300,2022-12-01,no recent change,,,False,472.9
+301,2021-12-31,no recent change,,,False,5208.88
+301,2022-09-02,no recent change,,,False,5498.99
+301,2022-10-02,no recent change,,,False,5583.53
+301,2022-11-01,no recent change,,,False,5677.14
+301,2022-12-01,no recent change,,,False,5761.79
+302,2021-12-31,no recent change,,,False,1691.61
+302,2022-09-02,no recent change,,,False,1495.2
+302,2022-10-02,no recent change,,,False,1434.38
+302,2022-11-01,no recent change,,,False,1416.73
+302,2022-12-01,no recent change,,,False,1396.83
+303,2021-12-31,no recent change,2020-09-27,partial drop,False,5327.61
+303,2022-09-02,no recent change,2020-09-27,partial drop,False,6087.43
+303,2022-10-02,no recent change,2020-09-27,partial drop,False,6131.68
+303,2022-11-01,no recent change,2020-09-27,partial drop,False,6205.69
+303,2022-12-01,no recent change,2020-09-27,partial drop,False,6247.83
+304,2021-12-31,no recent change,,,False,1353.76
+304,2022-09-02,no recent change,,,False,1494.64
+304,2022-10-02,no recent change,,,False,1446.24
+304,2022-11-01,no recent change,,,False,1408.3
+304,2022-12-01,no recent change,,,False,1366.36
+305,2021-12-31,no recent change,,,False,230.06
+305,2022-09-02,new level,2022-07-24,moved up,False,965.67
+305,2022-10-02,new level,2022-07-24,moved up,False,965.67
+305,2022-11-01,no recent change,,,False,167.32
+305,2022-12-01,no recent change,,,False,164.39
+306,2021-12-31,no recent change,,,False,2974.9
+306,2022-09-02,no recent change,,,False,2837.93
+306,2022-10-02,new level,2022-09-03,moved up,True,976.44
+306,2022-11-01,new level,2022-09-22,moved up,False,17029.27
+306,2022-12-01,no recent change,,,False,3015.37
+307,2021-12-31,new level,2021-11-26,moved up,False,769.78
+307,2022-09-02,no recent change,,,False,-162.94
+307,2022-10-02,no recent change,,,False,-166.84
+307,2022-11-01,new level,2022-10-03,moved up,True,-244.6
+307,2022-12-01,new level,2022-11-02,moved up,True,-124.52
+308,2021-12-31,no recent change,2021-05-30,moved up,False,1670.62
+308,2022-09-02,no recent change,2021-05-30,moved up,False,1535.67
+308,2022-10-02,no recent change,2021-05-30,moved up,False,1519.48
+308,2022-11-01,no recent change,2021-05-30,moved up,False,1503.68
+308,2022-12-01,no recent change,2021-05-30,moved up,False,1439.85
+309,2021-12-31,new level,2021-08-28,partial drop,False,60747.38
+309,2022-09-02,no recent change,2021-08-28,partial drop,False,24901.01
+309,2022-10-02,no recent change,2021-08-28,partial drop,False,23582.71
+309,2022-11-01,no recent change,2022-02-24,parked and left,False,16166.07
+309,2022-12-01,no recent change,2022-02-24,parked and left,False,15413.44
+310,2021-12-31,no recent change,,,False,1027.84
+310,2022-09-02,no recent change,,,False,897.8
+310,2022-10-02,no recent change,,,False,927.87
+310,2022-11-01,no recent change,2020-05-25,partial drop,False,825.41
+310,2022-12-01,no recent change,,,False,888.35
+311,2021-12-31,new level,2021-12-01,moved up,False,23944.07
+311,2022-09-02,no recent change,,,False,80.81
+311,2022-10-02,no recent change,,,False,87.15
+311,2022-11-01,no recent change,,,False,94.19
+311,2022-12-01,no recent change,,,False,103.37
+312,2021-12-31,no recent change,,,False,134.16
+312,2022-09-02,no recent change,,,False,101.67
+312,2022-10-02,no recent change,,,False,96.64
+312,2022-11-01,no recent change,,,False,99.62
+312,2022-12-01,no recent change,,,False,99.62
+313,2021-12-31,no recent change,,,False,826.96
+313,2022-09-02,no recent change,,,False,725.43
+313,2022-10-02,no recent change,,,False,702.5
+313,2022-11-01,no recent change,,,False,701.51
+313,2022-12-01,new level,2022-11-02,moved up,True,310.9
+314,2021-12-31,new level,2021-12-02,moved up,True,180.1
+314,2022-09-02,no recent change,,,False,-71.53
+314,2022-10-02,no recent change,,,False,-59.46
+314,2022-11-01,no recent change,,,False,-59.46
+314,2022-12-01,no recent change,,,False,-46.07
+315,2021-12-31,no recent change,,,False,216.78
+315,2022-09-02,no recent change,,,False,250.08
+315,2022-10-02,no recent change,,,False,255.04
+315,2022-11-01,no recent change,,,False,258.42
+315,2022-12-01,no recent change,,,False,263.47
+316,2021-12-31,new level,2021-12-02,parked and left,True,1231.31
+316,2022-09-02,no recent change,,,False,-33.99
+316,2022-10-02,no recent change,,,False,-31.82
+316,2022-11-01,no recent change,,,False,-30.23
+316,2022-12-01,no recent change,,,False,-26.74
+317,2021-12-31,no recent change,,,False,588.32
+317,2022-09-02,no recent change,,,False,556.88
+317,2022-10-02,no recent change,,,False,556.88
+317,2022-11-01,no recent change,,,False,556.88
+317,2022-12-01,no recent change,,,False,553.65
+318,2021-12-31,no recent change,,,False,91.58
+318,2022-09-02,no recent change,,,False,81.32
+318,2022-10-02,no recent change,,,False,81.13
+318,2022-11-01,no recent change,,,False,81.32
+318,2022-12-01,no recent change,,,False,83.12
+319,2021-12-31,new level,2021-08-28,parked and left,False,24659.0
+319,2022-09-02,no recent change,2021-08-28,parked and left,False,17756.0
+319,2022-10-02,no recent change,2021-08-28,parked and left,False,17573.84
+319,2022-11-01,no recent change,2021-08-28,parked and left,False,17106.8
+319,2022-12-01,no recent change,2021-08-28,parked and left,False,16873.89
+320,2021-12-31,no recent change,,,False,1018.87
+320,2022-09-02,no recent change,,,False,900.46
+320,2022-10-02,no recent change,,,False,862.53
+320,2022-11-01,no recent change,,,False,847.75
+320,2022-12-01,no recent change,,,False,829.81
+321,2021-12-31,no recent change,2020-06-19,partial drop,False,1108.02
+321,2022-09-02,no recent change,2020-06-19,partial drop,False,1110.12
+321,2022-10-02,no recent change,2020-06-19,partial drop,False,1108.02
+321,2022-11-01,new level,2022-10-02,moved up,False,1710.93
+321,2022-12-01,no recent change,2020-06-19,partial drop,False,1114.55
+322,2021-12-31,no recent change,,,False,668.84
+322,2022-09-02,no recent change,,,False,681.51
+322,2022-10-02,no recent change,,,False,701.94
+322,2022-11-01,no recent change,,,False,688.17
+322,2022-12-01,new level,2022-11-02,moved up,True,1238.08
+323,2021-12-31,new level,2021-12-01,moved up,False,547135.47
+323,2022-09-02,steady trend,,,False,432018.29
+323,2022-10-02,steady trend,,,False,433132.95
+323,2022-11-01,new level,2022-10-03,moved up,True,945017.7
+323,2022-12-01,steady trend,,,False,435464.39
+324,2021-12-31,no recent change,,,False,89.52
+324,2022-09-02,no recent change,,,False,278.58
+324,2022-10-02,no recent change,,,False,320.04
+324,2022-11-01,no recent change,,,False,353.51
+324,2022-12-01,no recent change,,,False,372.5
+325,2021-12-31,no recent change,2021-04-05,moved up,False,65146.68
+325,2022-09-02,no recent change,2021-04-05,moved up,False,66912.7
+325,2022-10-02,no recent change,2021-04-05,moved up,False,67047.43
+325,2022-11-01,no recent change,2021-04-05,moved up,False,67237.24
+325,2022-12-01,no recent change,2021-04-05,moved up,False,67359.88
+326,2021-12-31,no recent change,,,False,1351.89
+326,2022-09-02,no recent change,,,False,1221.18
+326,2022-10-02,no recent change,,,False,1231.64
+326,2022-11-01,no recent change,,,False,1236.96
+326,2022-12-01,no recent change,,,False,1256.31
+327,2021-12-31,no recent change,,,False,-70.18
+327,2022-09-02,no recent change,,,False,-14.02
+327,2022-10-02,no recent change,,,False,-7.08
+327,2022-11-01,no recent change,,,False,-3.56
+327,2022-12-01,no recent change,,,False,0.29
+328,2021-12-31,new level,2021-07-19,parked and left,False,109213.98
+328,2022-09-02,no recent change,2021-07-19,parked and left,False,115539.3
+328,2022-10-02,no recent change,2021-07-19,parked and left,False,116350.16
+328,2022-11-01,no recent change,2021-07-19,parked and left,False,117002.65
+328,2022-12-01,drained and stopped,2022-11-02,drained and stopped,True,118088.88
+329,2021-12-31,no recent change,,,False,319.17
+329,2022-09-02,no recent change,,,False,391.09
+329,2022-10-02,no recent change,,,False,406.22
+329,2022-11-01,no recent change,,,False,416.18
+329,2022-12-01,no recent change,,,False,426.53
+330,2021-12-31,no recent change,,,False,242.47
+330,2022-09-02,no recent change,,,False,198.64
+330,2022-10-02,no recent change,,,False,190.3
+330,2022-11-01,no recent change,,,False,192.6
+330,2022-12-01,no recent change,,,False,194.81
+331,2021-12-31,new level,2021-07-19,partial drop,False,6639.97
+331,2022-09-02,no recent change,2021-07-19,partial drop,False,7270.17
+331,2022-10-02,no recent change,2021-07-19,partial drop,False,7139.71
+331,2022-11-01,no recent change,2021-07-19,partial drop,False,6746.14
+331,2022-12-01,no recent change,2021-07-19,partial drop,False,6504.92
+332,2021-12-31,no recent change,,,False,570.65
+332,2022-09-02,no recent change,,,False,609.94
+332,2022-10-02,no recent change,,,False,612.31
+332,2022-11-01,no recent change,,,False,619.24
+332,2022-12-01,no recent change,,,False,625.34
+333,2021-12-31,no recent change,,,False,336.32
+333,2022-09-02,no recent change,,,False,117.23
+333,2022-10-02,no recent change,,,False,110.23
+333,2022-11-01,no recent change,,,False,106.98
+333,2022-12-01,no recent change,,,False,103.77
+334,2021-12-31,no recent change,,,False,5.89
+334,2022-09-02,no recent change,,,False,36.7
+334,2022-10-02,no recent change,,,False,37.98
+334,2022-11-01,no recent change,,,False,42.88
+334,2022-12-01,no recent change,,,False,50.22
+335,2021-12-31,no recent change,2021-05-15,parked and left,False,161.86
+335,2022-09-02,new level,2022-08-03,parked and left,False,0.09
+335,2022-10-02,no recent change,2021-05-15,parked and left,False,131.17
+335,2022-11-01,no recent change,2021-05-15,parked and left,False,93.09
+335,2022-12-01,no recent change,2021-05-15,parked and left,False,63.43
+336,2021-12-31,no recent change,,,False,-12.94
+336,2022-09-02,no recent change,,,False,0.7
+336,2022-10-02,no recent change,,,False,3.61
+336,2022-11-01,no recent change,,,False,3.61
+336,2022-12-01,no recent change,,,False,7.09
+337,2021-12-31,no recent change,2021-06-29,moved up,False,9193.58
+337,2022-09-02,no recent change,2021-06-29,moved up,False,9324.07
+337,2022-10-02,no recent change,2021-06-29,moved up,False,9352.78
+337,2022-11-01,no recent change,2021-06-29,moved up,False,9352.78
+337,2022-12-01,no recent change,2021-06-29,moved up,False,9344.81
+338,2021-12-31,no recent change,,,False,-136.62
+338,2022-09-02,no recent change,,,False,-141.76
+338,2022-10-02,no recent change,,,False,-142.88
+338,2022-11-01,no recent change,,,False,-142.87
+338,2022-12-01,no recent change,,,False,-138.09
+339,2021-12-31,no recent change,,,False,1165.54
+339,2022-09-02,no recent change,,,False,994.14
+339,2022-10-02,no recent change,,,False,980.46
+339,2022-11-01,no recent change,,,False,962.54
+339,2022-12-01,no recent change,,,False,946.53
+340,2021-12-31,no recent change,,,False,-80.69
+340,2022-09-02,new level,2022-08-04,moved up,True,21.63
+340,2022-10-02,no recent change,,,False,-45.08
+340,2022-11-01,no recent change,,,False,-32.16
+340,2022-12-01,new level,2022-11-02,moved up,True,7.09
+341,2021-12-31,new level,2021-07-24,partial drop,False,10321.74
+341,2022-09-02,new level,2022-03-06,partial drop,False,2034.09
+341,2022-10-02,no recent change,2022-03-06,partial drop,False,2033.21
+341,2022-11-01,no recent change,2022-03-06,partial drop,False,2098.81
+341,2022-12-01,no recent change,2022-03-06,partial drop,False,2131.15
+342,2021-12-31,no recent change,2020-02-15,"drained, still active",False,59.59
+342,2022-09-02,no recent change,2020-02-15,"drained, still active",False,98.16
+342,2022-10-02,no recent change,2020-02-15,"drained, still active",False,98.58
+342,2022-11-01,no recent change,2020-02-15,"drained, still active",False,100.22
+342,2022-12-01,no recent change,2020-02-15,"drained, still active",False,100.0
+343,2021-12-31,no recent change,,,False,1006.63
+343,2022-09-02,no recent change,,,False,928.52
+343,2022-10-02,no recent change,,,False,933.42
+343,2022-11-01,no recent change,,,False,934.55
+343,2022-12-01,no recent change,,,False,934.55
+344,2021-12-31,no recent change,,,False,16905.34
+344,2022-09-02,no recent change,,,False,17387.15
+344,2022-10-02,new level,2022-08-23,partial drop,False,15496.65
+344,2022-11-01,new level,2022-08-23,partial drop,False,15498.03
+344,2022-12-01,no recent change,,,False,17133.34
+345,2021-12-31,no recent change,,,False,629.08
+345,2022-09-02,no recent change,,,False,282.69
+345,2022-10-02,no recent change,,,False,257.59
+345,2022-11-01,no recent change,,,False,236.48
+345,2022-12-01,no recent change,,,False,204.14
+346,2021-12-31,no recent change,2020-10-22,partial drop,False,3916.06
+346,2022-09-02,no recent change,2020-10-22,partial drop,False,3475.15
+346,2022-10-02,no recent change,2020-10-22,partial drop,False,3512.19
+346,2022-11-01,no recent change,2020-10-22,partial drop,False,3574.41
+346,2022-12-01,no recent change,2020-10-22,partial drop,False,3648.33
+347,2021-12-31,new level,2021-12-02,moved up,True,71867.39
+347,2022-09-02,no recent change,2021-12-21,moved up,False,87197.54
+347,2022-10-02,no recent change,2021-12-21,moved up,False,87372.54
+347,2022-11-01,no recent change,2021-12-21,moved up,False,87544.15
+347,2022-12-01,new level,2022-11-02,partial drop,True,87582.34
+348,2021-12-31,no recent change,2020-10-22,moved up,False,31564.02
+348,2022-09-02,no recent change,2022-03-01,partial drop,False,10378.5
+348,2022-10-02,no recent change,2022-03-01,partial drop,False,10415.22
+348,2022-11-01,new level,2022-10-02,partial drop,False,4623.84
+348,2022-12-01,new level,2022-10-12,partial drop,False,4412.48
+349,2021-12-31,no recent change,,,False,7300.64
+349,2022-09-02,no recent change,,,False,6686.23
+349,2022-10-02,no recent change,,,False,6557.38
+349,2022-11-01,no recent change,,,False,6360.55
+349,2022-12-01,no recent change,,,False,6294.98
+350,2021-12-31,no recent change,2020-08-13,moved up,False,40419.53
+350,2022-09-02,new level,2022-06-24,partial drop,False,28127.2
+350,2022-10-02,no recent change,2020-08-13,moved up,False,38691.38
+350,2022-11-01,new level,2022-10-02,partial drop,False,25095.04
+350,2022-12-01,new level,2022-10-12,partial drop,False,24024.88
+351,2021-12-31,new level,2021-09-12,parked and left,False,961.4
+351,2022-09-02,no recent change,2021-09-12,parked and left,False,2234.02
+351,2022-10-02,no recent change,2021-09-12,parked and left,False,2167.77
+351,2022-11-01,no recent change,2021-09-12,parked and left,False,1921.29
+351,2022-12-01,no recent change,2021-09-12,parked and left,False,1863.23
+352,2021-12-31,no recent change,,,False,-61.88
+352,2022-09-02,new level,2022-08-04,moved up,True,147.25
+352,2022-10-02,no recent change,,,False,-29.38
+352,2022-11-01,new level,2022-10-03,moved up,True,198.34
+352,2022-12-01,no recent change,,,False,-22.08
+353,2021-12-31,no recent change,,,False,-179.18
+353,2022-09-02,no recent change,,,False,-164.91
+353,2022-10-02,no recent change,,,False,-168.88
+353,2022-11-01,no recent change,,,False,-173.95
+353,2022-12-01,no recent change,,,False,-168.88
+354,2021-12-31,no recent change,,,False,1004.08
+354,2022-09-02,no recent change,,,False,1014.85
+354,2022-10-02,no recent change,,,False,1014.85
+354,2022-11-01,new level,2022-10-03,moved up,True,1635.59
+354,2022-12-01,new level,2022-10-17,moved up,False,2766.36
+355,2021-12-31,no recent change,,,False,1040.54
+355,2022-09-02,no recent change,,,False,924.28
+355,2022-10-02,no recent change,,,False,954.54
+355,2022-11-01,no recent change,,,False,998.47
+355,2022-12-01,no recent change,,,False,1021.74
+356,2021-12-31,new level,2021-07-04,partial drop,False,119.82
+356,2022-09-02,no recent change,2021-07-04,partial drop,False,-313.3
+356,2022-10-02,no recent change,2021-07-04,partial drop,False,-325.59
+356,2022-11-01,no recent change,2021-07-04,partial drop,False,-325.59
+356,2022-12-01,no recent change,2021-07-04,partial drop,False,-316.31
+357,2021-12-31,new level,2021-12-02,moved up,True,6784.0
+357,2022-09-02,new level,2022-03-26,partial drop,False,933.09
+357,2022-10-02,no recent change,2022-03-26,partial drop,False,853.15
+357,2022-11-01,no recent change,2022-03-26,partial drop,False,831.2
+357,2022-12-01,no recent change,2022-03-26,partial drop,False,829.79
+358,2021-12-31,no recent change,,,False,2099.71
+358,2022-09-02,no recent change,,,False,1988.45
+358,2022-10-02,no recent change,,,False,1957.22
+358,2022-11-01,no recent change,,,False,1924.67
+358,2022-12-01,no recent change,,,False,1897.23
+359,2021-12-31,no recent change,,,False,-623.18
+359,2022-09-02,no recent change,,,False,-521.37
+359,2022-10-02,no recent change,,,False,-497.46
+359,2022-11-01,no recent change,,,False,-480.32
+359,2022-12-01,no recent change,,,False,-455.93
+360,2021-12-31,new level,2021-11-21,moved up,False,4750.44
+360,2022-09-02,no recent change,,,False,824.92
+360,2022-10-02,no recent change,,,False,798.6
+360,2022-11-01,no recent change,,,False,790.94
+360,2022-12-01,no recent change,,,False,784.64
+361,2021-12-31,no recent change,,,False,396.53
+361,2022-09-02,no recent change,,,False,339.14
+361,2022-10-02,no recent change,,,False,339.14
+361,2022-11-01,no recent change,,,False,341.06
+361,2022-12-01,no recent change,,,False,347.32
+362,2021-12-31,no recent change,,,False,151.99
+362,2022-09-02,no recent change,,,False,136.05
+362,2022-10-02,no recent change,,,False,142.8
+362,2022-11-01,no recent change,,,False,146.93
+362,2022-12-01,no recent change,,,False,153.14
+363,2021-12-31,no recent change,2020-03-31,moved up,False,22126.78
+363,2022-09-02,no recent change,2020-03-31,moved up,False,21537.06
+363,2022-10-02,no recent change,2020-03-31,moved up,False,21499.13
+363,2022-11-01,no recent change,2020-03-31,moved up,False,21475.73
+363,2022-12-01,no recent change,2020-03-31,moved up,False,21354.41
+364,2021-12-31,no recent change,,,False,4518.74
+364,2022-09-02,no recent change,,,False,5099.39
+364,2022-10-02,no recent change,,,False,5154.1
+364,2022-11-01,no recent change,,,False,5257.11
+364,2022-12-01,no recent change,,,False,5306.48
+365,2021-12-31,no recent change,,,False,931.73
+365,2022-09-02,no recent change,,,False,931.73
+365,2022-10-02,no recent change,,,False,930.44
+365,2022-11-01,no recent change,,,False,920.07
+365,2022-12-01,no recent change,,,False,907.79
+366,2021-12-31,no recent change,,,False,-129.89
+366,2022-09-02,no recent change,,,False,-129.58
+366,2022-10-02,no recent change,,,False,-127.82
+366,2022-11-01,no recent change,,,False,-123.98
+366,2022-12-01,new level,2022-11-02,moved up,True,-73.32
+367,2021-12-31,no recent change,,,False,1731.99
+367,2022-09-02,no recent change,,,False,1926.74
+367,2022-10-02,no recent change,,,False,1941.3
+367,2022-11-01,no recent change,,,False,1966.28
+367,2022-12-01,no recent change,,,False,1997.49
+368,2021-12-31,new level,2021-12-01,moved up,False,-7.71
+368,2022-09-02,new level,2022-03-21,moved up,False,-5.25
+368,2022-10-02,no recent change,2022-03-21,moved up,False,0.2
+368,2022-11-01,no recent change,2022-03-21,moved up,False,0.56
+368,2022-12-01,no recent change,2022-03-21,moved up,False,5.92
+369,2021-12-31,new level,2021-11-21,partial drop,False,360.17
+369,2022-09-02,new level,2022-06-29,parked and left,False,-0.65
+369,2022-10-02,new level,2022-06-29,parked and left,False,2.09
+369,2022-11-01,new level,2022-10-03,moved up,True,70.88
+369,2022-12-01,new level,2022-06-29,parked and left,False,11.72
+370,2021-12-31,no recent change,,,False,-405.26
+370,2022-09-02,no recent change,,,False,-142.67
+370,2022-10-02,no recent change,,,False,-126.28
+370,2022-11-01,no recent change,,,False,-122.59
+370,2022-12-01,no recent change,,,False,-113.51
+371,2021-12-31,no recent change,2021-02-19,moved up,False,473468.17
+371,2022-09-02,new level,2022-07-19,partial drop,False,347800.53
+371,2022-10-02,new level,2022-05-25,partial drop,False,358606.5
+371,2022-11-01,new level,2022-05-30,partial drop,False,348789.37
+371,2022-12-01,no recent change,2022-05-30,partial drop,False,348678.98
+372,2021-12-31,no recent change,,,False,414.83
+372,2022-09-02,no recent change,,,False,410.01
+372,2022-10-02,no recent change,,,False,410.72
+372,2022-11-01,no recent change,,,False,418.35
+372,2022-12-01,no recent change,,,False,433.33
+373,2021-12-31,no recent change,2020-12-01,moved up,False,15314.93
+373,2022-09-02,no recent change,2021-08-28,partial drop,False,2242.32
+373,2022-10-02,no recent change,2021-08-28,partial drop,False,2082.82
+373,2022-11-01,no recent change,2021-08-28,partial drop,False,1858.29
+373,2022-12-01,no recent change,2021-08-28,partial drop,False,1700.05
+374,2021-12-31,no recent change,,,False,143.56
+374,2022-09-02,new level,2022-08-04,moved up,True,170.98
+374,2022-10-02,no recent change,,,False,170.94
+374,2022-11-01,no recent change,,,False,178.06
+374,2022-12-01,no recent change,,,False,187.6
+375,2021-12-31,steady trend,2020-12-09,moved up,False,3495.66
+375,2022-09-02,no recent change,2021-08-26,partial drop,False,163.4
+375,2022-10-02,no recent change,2021-08-26,partial drop,False,120.54
+375,2022-11-01,no recent change,2021-08-26,partial drop,False,120.54
+375,2022-12-01,no recent change,2021-08-26,partial drop,False,120.53
+376,2021-12-31,no recent change,,,False,-845.87
+376,2022-09-02,no recent change,,,False,-805.35
+376,2022-10-02,no recent change,,,False,-795.09
+376,2022-11-01,no recent change,,,False,-788.95
+376,2022-12-01,no recent change,,,False,-785.96
+377,2021-12-31,new level,2021-11-21,moved up,False,5071.36
+377,2022-09-02,no recent change,,,False,868.24
+377,2022-10-02,no recent change,,,False,846.03
+377,2022-11-01,no recent change,,,False,842.91
+377,2022-12-01,no recent change,,,False,866.6
+378,2021-12-31,no recent change,,,False,94.68
+378,2022-09-02,no recent change,,,False,247.54
+378,2022-10-02,no recent change,,,False,255.37
+378,2022-11-01,no recent change,,,False,268.29
+378,2022-12-01,no recent change,,,False,270.97
+379,2021-12-31,no recent change,,,False,69.58
+379,2022-09-02,no recent change,,,False,93.22
+379,2022-10-02,no recent change,,,False,93.22
+379,2022-11-01,no recent change,,,False,89.56
+379,2022-12-01,new level,2022-11-02,moved up,True,109.82
+380,2021-12-31,no recent change,,,False,2909.82
+380,2022-09-02,no recent change,,,False,3089.56
+380,2022-10-02,no recent change,,,False,3070.08
+380,2022-11-01,no recent change,,,False,3028.12
+380,2022-12-01,no recent change,,,False,3026.25
+381,2021-12-31,no recent change,,,False,2359.52
+381,2022-09-02,no recent change,,,False,2145.04
+381,2022-10-02,no recent change,,,False,2090.28
+381,2022-11-01,no recent change,,,False,2053.58
+381,2022-12-01,no recent change,,,False,2040.77
+382,2021-12-31,no recent change,,,False,379.01
+382,2022-09-02,no recent change,,,False,387.8
+382,2022-10-02,no recent change,,,False,389.28
+382,2022-11-01,no recent change,,,False,392.88
+382,2022-12-01,no recent change,,,False,389.05
+383,2021-12-31,no recent change,,,False,5503.37
+383,2022-09-02,no recent change,,,False,6347.97
+383,2022-10-02,no recent change,,,False,6449.36
+383,2022-11-01,no recent change,,,False,6535.73
+383,2022-12-01,no recent change,,,False,6582.7
+384,2021-12-31,no recent change,,,False,120.67
+384,2022-09-02,new level,2022-08-04,moved up,True,22.45
+384,2022-10-02,no recent change,,,False,113.64
+384,2022-11-01,new level,2022-09-17,moved up,False,2257.47
+384,2022-12-01,new level,2022-11-01,partial drop,False,704.36
+385,2021-12-31,no recent change,,,False,4714.41
+385,2022-09-02,no recent change,2020-07-09,moved up,False,4991.84
+385,2022-10-02,no recent change,,,False,4891.04
+385,2022-11-01,no recent change,,,False,4907.43
+385,2022-12-01,no recent change,,,False,4942.94
+386,2021-12-31,no recent change,,,False,217.99
+386,2022-09-02,no recent change,,,False,314.61
+386,2022-10-02,no recent change,,,False,338.53
+386,2022-11-01,no recent change,,,False,376.18
+386,2022-12-01,no recent change,,,False,407.76
+387,2021-12-31,no recent change,,,False,2012.76
+387,2022-09-02,no recent change,,,False,2075.01
+387,2022-10-02,no recent change,,,False,2083.77
+387,2022-11-01,no recent change,,,False,2086.3
+387,2022-12-01,no recent change,,,False,2116.82
+388,2021-12-31,no recent change,,,False,854.31
+388,2022-09-02,no recent change,,,False,960.89
+388,2022-10-02,no recent change,,,False,956.32
+388,2022-11-01,no recent change,,,False,939.96
+388,2022-12-01,no recent change,,,False,947.72
+389,2021-12-31,no recent change,,,False,375.41
+389,2022-09-02,no recent change,,,False,402.76
+389,2022-10-02,no recent change,,,False,409.29
+389,2022-11-01,no recent change,,,False,414.92
+389,2022-12-01,no recent change,,,False,431.86
+390,2021-12-31,no recent change,,,False,-93.15
+390,2022-09-02,no recent change,,,False,-33.79
+390,2022-10-02,no recent change,,,False,-37.28
+390,2022-11-01,new level,2022-10-03,moved up,True,-33.1
+390,2022-12-01,new level,2022-11-02,moved up,True,118.15
+391,2021-12-31,no recent change,,,False,-547.11
+391,2022-09-02,no recent change,,,False,-673.48
+391,2022-10-02,no recent change,,,False,-675.44
+391,2022-11-01,no recent change,,,False,-675.44
+391,2022-12-01,no recent change,,,False,-684.59
+392,2021-12-31,no recent change,2020-08-28,"drained, still active",False,267.65
+392,2022-09-02,no recent change,2020-08-28,"drained, still active",False,315.97
+392,2022-10-02,no recent change,2020-08-28,"drained, still active",False,335.12
+392,2022-11-01,no recent change,2020-08-28,"drained, still active",False,326.34
+392,2022-12-01,no recent change,2020-08-28,"drained, still active",False,291.39
+393,2021-12-31,new level,2021-12-02,moved up,True,445.74
+393,2022-09-02,no recent change,,,False,10.25
+393,2022-10-02,no recent change,,,False,34.12
+393,2022-11-01,no recent change,,,False,29.27
+393,2022-12-01,no recent change,,,False,27.14
+394,2021-12-31,no recent change,,,False,414.62
+394,2022-09-02,new level,2022-05-05,parked and left,False,463.22
+394,2022-10-02,new level,2022-05-05,parked and left,False,432.76
+394,2022-11-01,new level,2022-05-05,parked and left,False,411.32
+394,2022-12-01,no recent change,2022-05-05,parked and left,False,394.91
+395,2021-12-31,no recent change,2021-03-06,moved up,False,13840.47
+395,2022-09-02,no recent change,2021-03-06,moved up,False,14003.55
+395,2022-10-02,no recent change,2021-03-06,moved up,False,13966.58
+395,2022-11-01,no recent change,2021-03-06,moved up,False,14003.54
+395,2022-12-01,no recent change,2021-03-06,moved up,False,14106.97
+396,2021-12-31,no recent change,,,False,2115.75
+396,2022-09-02,new level,2022-06-04,moved up,False,7379.05
+396,2022-10-02,new level,2022-06-04,moved up,False,7186.17
+396,2022-11-01,new level,2022-06-04,moved up,False,6848.85
+396,2022-12-01,new level,2022-06-04,moved up,False,6497.83
+397,2021-12-31,no recent change,,,False,79.46
+397,2022-09-02,no recent change,,,False,84.16
+397,2022-10-02,no recent change,,,False,85.84
+397,2022-11-01,no recent change,,,False,88.7
+397,2022-12-01,no recent change,,,False,89.1
+398,2021-12-31,steady trend,,,False,6211.53
+398,2022-09-02,new level,2022-07-14,parked and left,False,1616.28
+398,2022-10-02,new level,2022-07-14,parked and left,False,1616.28
+398,2022-11-01,new level,2022-07-14,parked and left,False,1948.74
+398,2022-12-01,new level,2022-07-14,parked and left,False,2133.79
+399,2021-12-31,no recent change,2020-02-05,partial drop,False,10164.83
+399,2022-09-02,no recent change,2020-02-05,partial drop,False,10211.85
+399,2022-10-02,no recent change,2020-02-05,partial drop,False,10211.85
+399,2022-11-01,no recent change,2020-02-05,partial drop,False,10164.83
+399,2022-12-01,no recent change,2020-02-05,partial drop,False,10424.76
+400,2021-12-31,no recent change,,,False,-45.51
+400,2022-09-02,new level,2022-08-03,moved up,False,319.89
+400,2022-10-02,no recent change,,,False,-12.71
+400,2022-11-01,no recent change,,,False,-10.39
+400,2022-12-01,no recent change,,,False,-5.34
+401,2021-12-31,no recent change,,,False,127.46
+401,2022-09-02,new level,2022-08-04,moved up,True,112.4
+401,2022-10-02,no recent change,,,False,132.45
+401,2022-11-01,new level,2022-10-03,moved up,True,98.23
+401,2022-12-01,new level,2022-11-02,moved up,True,89.66
+402,2021-12-31,new level,2021-12-01,moved up,False,1690.24
+402,2022-09-02,no recent change,2021-12-21,"drained, still active",False,-252.81
+402,2022-10-02,new level,2022-09-02,moved up,False,566.58
+402,2022-11-01,new level,2022-10-03,moved up,True,438.14
+402,2022-12-01,new level,2022-11-01,moved up,False,5077.84
+403,2021-12-31,no recent change,,,False,592.66
+403,2022-09-02,no recent change,,,False,584.24
+403,2022-10-02,no recent change,,,False,584.32
+403,2022-11-01,no recent change,,,False,611.16
+403,2022-12-01,no recent change,,,False,617.61
+404,2021-12-31,new level,2021-09-27,partial drop,False,18040.21
+404,2022-09-02,no recent change,2021-09-27,partial drop,False,17145.83
+404,2022-10-02,no recent change,2021-09-27,partial drop,False,17059.96
+404,2022-11-01,no recent change,2021-09-27,partial drop,False,17001.49
+404,2022-12-01,new level,2022-10-27,partial drop,False,15272.36
+405,2021-12-31,no recent change,,,False,65.68
+405,2022-09-02,no recent change,2020-04-30,partial drop,False,30.45
+405,2022-10-02,no recent change,2020-04-30,partial drop,False,29.84
+405,2022-11-01,no recent change,2020-04-30,partial drop,False,29.23
+405,2022-12-01,no recent change,2020-04-30,partial drop,False,28.53
+406,2021-12-31,no recent change,,,False,1120.22
+406,2022-09-02,no recent change,,,False,1120.22
+406,2022-10-02,no recent change,,,False,1150.65
+406,2022-11-01,no recent change,,,False,1128.46
+406,2022-12-01,no recent change,,,False,1120.22
+407,2021-12-31,new level,2021-12-01,partial drop,False,11999.79
+407,2022-09-02,no recent change,2022-01-05,partial drop,False,4654.94
+407,2022-10-02,no recent change,2022-01-05,partial drop,False,5005.39
+407,2022-11-01,no recent change,2022-01-05,partial drop,False,5904.15
+407,2022-12-01,no recent change,2022-01-05,partial drop,False,6173.25
+408,2021-12-31,no recent change,,,False,3973.16
+408,2022-09-02,new level,2022-06-19,moved up,False,7327.35
+408,2022-10-02,new level,2022-06-19,moved up,False,7243.26
+408,2022-11-01,new level,2022-10-02,moved up,False,70043.7
+408,2022-12-01,no recent change,,,False,4064.22
+409,2021-12-31,no recent change,,,False,282.67
+409,2022-09-02,new level,2022-08-04,moved up,True,356.17
+409,2022-10-02,new level,2022-08-28,moved up,False,2107.0
+409,2022-11-01,new level,2022-09-27,partial drop,False,830.29
+409,2022-12-01,new level,2022-09-27,partial drop,False,507.34
+410,2021-12-31,no recent change,,,False,-58.98
+410,2022-09-02,no recent change,,,False,-8.82
+410,2022-10-02,no recent change,,,False,-7.0
+410,2022-11-01,new level,2022-10-03,moved up,True,-84.44
+410,2022-12-01,new level,2022-10-27,moved up,False,4333.72
+411,2021-12-31,no recent change,,,False,19262.0
+411,2022-09-02,no recent change,2020-12-16,partial drop,False,17597.32
+411,2022-10-02,no recent change,2020-12-16,partial drop,False,17498.26
+411,2022-11-01,no recent change,2020-12-16,partial drop,False,17090.75
+411,2022-12-01,no recent change,2020-12-16,partial drop,False,16915.13
+412,2021-12-31,new level,2021-12-01,moved up,False,377.22
+412,2022-09-02,no recent change,,,False,-35.49
+412,2022-10-02,no recent change,,,False,-32.93
+412,2022-11-01,no recent change,,,False,-29.1
+412,2022-12-01,no recent change,,,False,-27.55
+413,2021-12-31,no recent change,2020-08-08,moved up,False,46931.31
+413,2022-09-02,new level,2022-04-10,moved up,False,84060.03
+413,2022-10-02,new level,2022-04-10,moved up,False,86175.07
+413,2022-11-01,new level,2022-10-02,partial drop,False,15587.9
+413,2022-12-01,new level,2022-10-12,partial drop,False,16560.29
+414,2021-12-31,no recent change,,,False,6.53
+414,2022-09-02,no recent change,,,False,29.85
+414,2022-10-02,new level,2022-09-02,partial drop,False,213.83
+414,2022-11-01,no recent change,,,False,35.38
+414,2022-12-01,new level,2022-11-02,"drained, still active",True,433.03
+415,2021-12-31,no recent change,2020-05-25,partial drop,False,86.01
+415,2022-09-02,no recent change,2020-05-30,partial drop,False,160.46
+415,2022-10-02,no recent change,2020-05-30,partial drop,False,180.08
+415,2022-11-01,no recent change,2020-05-30,partial drop,False,199.15
+415,2022-12-01,no recent change,2020-05-30,partial drop,False,210.81
+416,2021-12-31,no recent change,,,False,6144.3
+416,2022-09-02,new level,2022-04-05,partial drop,False,2842.7
+416,2022-10-02,new level,2022-04-05,partial drop,False,2251.54
+416,2022-11-01,no recent change,2022-04-05,partial drop,False,1591.25
+416,2022-12-01,no recent change,2022-04-05,partial drop,False,1496.96
+417,2021-12-31,no recent change,,,False,-163.64
+417,2022-09-02,no recent change,,,False,-117.99
+417,2022-10-02,no recent change,,,False,-114.93
+417,2022-11-01,no recent change,,,False,-111.02
+417,2022-12-01,no recent change,,,False,-104.74
+418,2021-12-31,no recent change,,,False,240.23
+418,2022-09-02,no recent change,,,False,256.55
+418,2022-10-02,no recent change,2021-12-31,partial drop,False,315.36
+418,2022-11-01,no recent change,,,False,264.75
+418,2022-12-01,no recent change,,,False,265.82
+419,2021-12-31,no recent change,,,False,4147.01
+419,2022-09-02,no recent change,,,False,2853.36
+419,2022-10-02,no recent change,,,False,2647.12
+419,2022-11-01,no recent change,,,False,2541.0
+419,2022-12-01,no recent change,,,False,2537.12
+420,2021-12-31,no recent change,,,False,-93.12
+420,2022-09-02,new level,2022-08-04,moved up,True,101.81
+420,2022-10-02,new level,2022-09-03,parked and left,True,134.05
+420,2022-11-01,no recent change,,,False,-52.83
+420,2022-12-01,no recent change,,,False,-46.08
+421,2021-12-31,no recent change,,,False,1195.56
+421,2022-09-02,new level,2022-08-04,partial drop,True,950.88
+421,2022-10-02,new level,2022-09-03,moved up,True,729.67
+421,2022-11-01,new level,2022-09-27,moved up,False,2367.44
+421,2022-12-01,new level,2022-09-27,moved up,False,2384.68
+422,2021-12-31,no recent change,,,False,1148.43
+422,2022-09-02,no recent change,,,False,1179.88
+422,2022-10-02,no recent change,,,False,1180.66
+422,2022-11-01,no recent change,,,False,1178.62
+422,2022-12-01,no recent change,,,False,1175.9
+423,2021-12-31,no recent change,,,False,2956.56
+423,2022-09-02,no recent change,,,False,2924.1
+423,2022-10-02,no recent change,,,False,2924.16
+423,2022-11-01,no recent change,,,False,2930.2
+423,2022-12-01,no recent change,,,False,2953.21
+424,2021-12-31,no recent change,2020-06-29,moved up,False,1388.34
+424,2022-09-02,no recent change,2020-06-29,moved up,False,1157.16
+424,2022-10-02,no recent change,2020-06-29,moved up,False,1132.78
+424,2022-11-01,no recent change,2020-06-29,moved up,False,1118.77
+424,2022-12-01,no recent change,2020-06-29,moved up,False,1113.79
+425,2021-12-31,no recent change,,,False,662.71
+425,2022-09-02,no recent change,,,False,645.8
+425,2022-10-02,no recent change,,,False,642.19
+425,2022-11-01,no recent change,,,False,645.77
+425,2022-12-01,no recent change,,,False,649.1
+426,2021-12-31,no recent change,,,False,-130.06
+426,2022-09-02,no recent change,,,False,-90.88
+426,2022-10-02,new level,2022-08-08,moved up,False,2.08
+426,2022-11-01,new level,2022-08-08,moved up,False,3.72
+426,2022-12-01,new level,2022-08-08,moved up,False,6.33
+427,2021-12-31,no recent change,,,False,293.29
+427,2022-09-02,no recent change,,,False,321.44
+427,2022-10-02,no recent change,,,False,321.44
+427,2022-11-01,new level,2022-10-03,moved up,True,290.5
+427,2022-12-01,no recent change,,,False,328.33
+428,2021-12-31,no recent change,,,False,4147.52
+428,2022-09-02,new level,2022-07-14,moved up,False,11561.65
+428,2022-10-02,new level,2022-07-09,moved up,False,11226.47
+428,2022-11-01,new level,2022-07-14,moved up,False,11561.65
+428,2022-12-01,new level,2022-11-02,moved up,True,11731.43
+429,2021-12-31,no recent change,,,False,526.08
+429,2022-09-02,no recent change,,,False,869.91
+429,2022-10-02,no recent change,,,False,894.07
+429,2022-11-01,no recent change,,,False,944.69
+429,2022-12-01,no recent change,,,False,1011.56
+430,2021-12-31,no recent change,,,False,1075.88
+430,2022-09-02,no recent change,,,False,784.66
+430,2022-10-02,no recent change,,,False,788.96
+430,2022-11-01,no recent change,,,False,782.81
+430,2022-12-01,no recent change,,,False,760.35
+431,2021-12-31,no recent change,,,False,3707.26
+431,2022-09-02,no recent change,,,False,4050.35
+431,2022-10-02,no recent change,,,False,4055.37
+431,2022-11-01,no recent change,,,False,4070.44
+431,2022-12-01,no recent change,,,False,4091.49
+432,2021-12-31,no recent change,,,False,1399.0
+432,2022-09-02,no recent change,,,False,1388.23
+432,2022-10-02,no recent change,,,False,1386.8
+432,2022-11-01,no recent change,,,False,1382.41
+432,2022-12-01,new level,2022-11-02,moved up,True,1330.34
+433,2021-12-31,no recent change,,,False,-1593.26
+433,2022-09-02,no recent change,,,False,-1531.83
+433,2022-10-02,no recent change,,,False,-1513.51
+433,2022-11-01,no recent change,,,False,-1494.52
+433,2022-12-01,no recent change,,,False,-1486.45
+434,2021-12-31,no recent change,,,False,302.96
+434,2022-09-02,no recent change,,,False,292.58
+434,2022-10-02,no recent change,,,False,295.64
+434,2022-11-01,no recent change,,,False,299.59
+434,2022-12-01,no recent change,,,False,299.59
+435,2021-12-31,no recent change,,,False,1244.01
+435,2022-09-02,no recent change,,,False,1243.83
+435,2022-10-02,no recent change,,,False,1243.97
+435,2022-11-01,no recent change,,,False,1243.83
+435,2022-12-01,no recent change,,,False,1243.97
+436,2021-12-31,no recent change,,,False,3541.12
+436,2022-09-02,no recent change,,,False,3572.18
+436,2022-10-02,no recent change,,,False,3590.32
+436,2022-11-01,no recent change,,,False,3597.99
+436,2022-12-01,no recent change,,,False,3609.06
+437,2021-12-31,new level,2021-12-01,moved up,False,21308.65
+437,2022-09-02,new level,2022-08-03,moved up,False,93981.14
+437,2022-10-02,new level,2022-08-03,moved up,False,93942.98
+437,2022-11-01,new level,2022-08-03,moved up,False,93858.19
+437,2022-12-01,new level,2022-08-03,moved up,False,93855.46
+438,2021-12-31,no recent change,,,False,1111.15
+438,2022-09-02,new level,2022-08-03,moved up,False,7321.8
+438,2022-10-02,new level,2022-08-08,moved up,False,7623.93
+438,2022-11-01,new level,2022-08-08,moved up,False,7640.6
+438,2022-12-01,new level,2022-08-08,moved up,False,7696.06
+439,2021-12-31,no recent change,,,False,678.8
+439,2022-09-02,no recent change,,,False,517.88
+439,2022-10-02,no recent change,,,False,517.76
+439,2022-11-01,no recent change,,,False,488.69
+439,2022-12-01,no recent change,,,False,467.25
+440,2021-12-31,no recent change,2021-04-30,partial drop,False,607.8
+440,2022-09-02,no recent change,2021-04-30,partial drop,False,524.96
+440,2022-10-02,no recent change,2021-04-30,partial drop,False,517.22
+440,2022-11-01,no recent change,2021-04-30,partial drop,False,491.85
+440,2022-12-01,no recent change,2021-04-30,partial drop,False,484.43
+441,2021-12-31,new level,2021-10-07,parked and left,False,152.54
+441,2022-09-02,no recent change,2021-10-07,parked and left,False,125.9
+441,2022-10-02,no recent change,2021-10-07,parked and left,False,128.15
+441,2022-11-01,no recent change,2021-10-07,parked and left,False,117.02
+441,2022-12-01,no recent change,2021-10-07,parked and left,False,115.04
+442,2021-12-31,new level,2021-12-02,moved up,True,1652.94
+442,2022-09-02,no recent change,2022-01-15,"drained, still active",False,434.28
+442,2022-10-02,new level,2022-09-02,moved up,False,4268.62
+442,2022-11-01,new level,2022-10-03,moved up,True,5435.54
+442,2022-12-01,new level,2022-10-22,moved up,False,13118.21
+443,2021-12-31,no recent change,,,False,-145.9
+443,2022-09-02,no recent change,,,False,-56.35
+443,2022-10-02,no recent change,,,False,-42.96
+443,2022-11-01,no recent change,,,False,-40.02
+443,2022-12-01,no recent change,,,False,-36.75
+444,2021-12-31,no recent change,,,False,7080.55
+444,2022-09-02,new level,2022-07-09,moved up,False,6493.83
+444,2022-10-02,new level,2022-07-09,moved up,False,6658.19
+444,2022-11-01,new level,2022-07-09,moved up,False,7715.7
+444,2022-12-01,new level,2022-07-09,moved up,False,8447.13
+445,2021-12-31,new level,2021-12-01,moved up,False,74516.73
+445,2022-09-02,new level,2022-08-03,moved up,False,148726.29
+445,2022-10-02,new level,2022-08-03,moved up,False,152031.1
+445,2022-11-01,new level,2022-08-03,moved up,False,158681.01
+445,2022-12-01,new level,2022-08-03,moved up,False,169299.07
+446,2021-12-31,no recent change,,,False,6525.66
+446,2022-09-02,no recent change,,,False,6242.2
+446,2022-10-02,no recent change,,,False,6134.67
+446,2022-11-01,new level,2022-10-03,moved up,True,5306.64
+446,2022-12-01,no recent change,,,False,6051.58
+447,2021-12-31,new level,2021-10-17,partial drop,False,15137.69
+447,2022-09-02,no recent change,2022-01-15,parked and left,False,1385.1
+447,2022-10-02,no recent change,2022-01-15,parked and left,False,1323.49
+447,2022-11-01,no recent change,2022-01-15,parked and left,False,1249.97
+447,2022-12-01,no recent change,2022-01-15,parked and left,False,1249.97
+448,2021-12-31,no recent change,,,False,-91.49
+448,2022-09-02,no recent change,,,False,-108.6
+448,2022-10-02,no recent change,,,False,-110.1
+448,2022-11-01,no recent change,,,False,-112.78
+448,2022-12-01,new level,2022-11-02,moved up,True,-971.08
+449,2021-12-31,new level,2021-12-02,moved up,True,24.18
+449,2022-09-02,no recent change,,,False,2.84
+449,2022-10-02,no recent change,,,False,2.06
+449,2022-11-01,new level,2022-10-03,moved up,True,13.36
+449,2022-12-01,new level,2022-11-02,moved up,True,72.42
+450,2021-12-31,no recent change,,,False,-239.58
+450,2022-09-02,new level,2022-08-03,moved up,False,766.83
+450,2022-10-02,no recent change,,,False,-197.02
+450,2022-11-01,no recent change,,,False,-187.5
+450,2022-12-01,no recent change,,,False,-178.85
+451,2021-12-31,new level,2021-12-01,moved up,False,379.79
+451,2022-09-02,new level,2022-07-24,partial drop,False,542.42
+451,2022-10-02,new level,2022-07-24,partial drop,False,346.54
+451,2022-11-01,new level,2022-07-24,partial drop,False,287.13
+451,2022-12-01,new level,2022-07-24,partial drop,False,229.16
+452,2021-12-31,no recent change,,,False,1960.94
+452,2022-09-02,no recent change,,,False,1785.62
+452,2022-10-02,no recent change,,,False,1829.0
+452,2022-11-01,no recent change,,,False,1816.34
+452,2022-12-01,no recent change,,,False,1831.24
+453,2021-12-31,no recent change,2021-05-15,partial drop,False,90.95
+453,2022-09-02,no recent change,2021-05-15,partial drop,False,-142.13
+453,2022-10-02,no recent change,2021-05-15,partial drop,False,-161.84
+453,2022-11-01,no recent change,2021-05-15,partial drop,False,-193.53
+453,2022-12-01,no recent change,2021-05-15,partial drop,False,-194.26
+454,2021-12-31,no recent change,2020-02-10,partial drop,False,670.9
+454,2022-09-02,no recent change,2020-02-10,partial drop,False,500.64
+454,2022-10-02,no recent change,2020-02-10,partial drop,False,471.96
+454,2022-11-01,no recent change,2020-02-10,partial drop,False,456.82
+454,2022-12-01,no recent change,2020-02-10,partial drop,False,407.62
+455,2021-12-31,no recent change,,,False,-130.4
+455,2022-09-02,new level,2022-08-04,moved up,True,-4.34
+455,2022-10-02,new level,2022-09-03,moved up,True,9.47
+455,2022-11-01,new level,2022-10-03,moved up,True,42.63
+455,2022-12-01,new level,2022-11-02,moved up,True,29.24
+456,2021-12-31,no recent change,,,False,-23.35
+456,2022-09-02,no recent change,,,False,-6.38
+456,2022-10-02,new level,2022-09-03,moved up,True,860.34
+456,2022-11-01,no recent change,,,False,3.26
+456,2022-12-01,no recent change,,,False,7.28
+457,2021-12-31,new level,2021-09-22,partial drop,False,6979.98
+457,2022-09-02,no recent change,2021-09-22,parked and left,False,7073.93
+457,2022-10-02,no recent change,2021-09-22,parked and left,False,7073.93
+457,2022-11-01,no recent change,2021-09-22,parked and left,False,7076.46
+457,2022-12-01,no recent change,2021-09-22,partial drop,False,7084.69
+458,2021-12-31,no recent change,,,False,416.35
+458,2022-09-02,no recent change,,,False,347.57
+458,2022-10-02,no recent change,,,False,332.47
+458,2022-11-01,no recent change,,,False,344.05
+458,2022-12-01,no recent change,,,False,347.57
+459,2021-12-31,no recent change,,,False,7.28
+459,2022-09-02,no recent change,,,False,13.4
+459,2022-10-02,no recent change,,,False,15.18
+459,2022-11-01,no recent change,,,False,13.4
+459,2022-12-01,no recent change,,,False,18.52
+460,2021-12-31,no recent change,,,False,162.92
+460,2022-09-02,no recent change,2021-03-16,partial drop,False,9.67
+460,2022-10-02,no recent change,2021-03-16,partial drop,False,-55.3
+460,2022-11-01,no recent change,2021-03-16,partial drop,False,23.29
+460,2022-12-01,no recent change,2021-03-16,partial drop,False,23.29
+461,2021-12-31,no recent change,2020-12-16,partial drop,False,13018.31
+461,2022-09-02,no recent change,2020-12-16,partial drop,False,13027.65
+461,2022-10-02,no recent change,2020-12-16,partial drop,False,12973.69
+461,2022-11-01,no recent change,2020-12-16,partial drop,False,12930.6
+461,2022-12-01,no recent change,2020-12-16,partial drop,False,12830.46
+462,2021-12-31,no recent change,,,False,4035.79
+462,2022-09-02,no recent change,,,False,4890.23
+462,2022-10-02,no recent change,,,False,4900.87
+462,2022-11-01,no recent change,,,False,5003.86
+462,2022-12-01,no recent change,,,False,5118.51
+463,2021-12-31,no recent change,,,False,966.94
+463,2022-09-02,no recent change,2022-02-24,moved up,False,10018.01
+463,2022-10-02,no recent change,2022-02-24,moved up,False,10074.41
+463,2022-11-01,no recent change,2022-02-24,moved up,False,10101.63
+463,2022-12-01,new level,2022-11-02,partial drop,True,10893.16
+464,2021-12-31,no recent change,,,False,155.94
+464,2022-09-02,no recent change,,,False,157.84
+464,2022-10-02,no recent change,,,False,155.94
+464,2022-11-01,no recent change,,,False,155.94
+464,2022-12-01,new level,2022-11-02,moved up,True,117.63
+465,2021-12-31,no recent change,,,False,151.66
+465,2022-09-02,no recent change,,,False,137.47
+465,2022-10-02,no recent change,,,False,155.36
+465,2022-11-01,no recent change,,,False,165.36
+465,2022-12-01,no recent change,,,False,168.91
+466,2021-12-31,no recent change,2021-03-21,parked and left,False,-86.47
+466,2022-09-02,new level,2022-07-29,parked and left,False,-33.57
+466,2022-10-02,no recent change,2021-03-21,parked and left,False,-34.25
+466,2022-11-01,no recent change,2021-03-21,parked and left,False,-30.08
+466,2022-12-01,no recent change,2021-03-21,parked and left,False,-20.76
+467,2021-12-31,no recent change,,,False,-18.55
+467,2022-09-02,no recent change,,,False,-1.54
+467,2022-10-02,no recent change,,,False,-1.05
+467,2022-11-01,no recent change,,,False,-0.66
+467,2022-12-01,no recent change,,,False,1.57
+468,2021-12-31,no recent change,,,False,812.55
+468,2022-09-02,no recent change,,,False,699.58
+468,2022-10-02,no recent change,,,False,686.64
+468,2022-11-01,no recent change,,,False,672.6
+468,2022-12-01,no recent change,,,False,668.93
+469,2021-12-31,new level,2021-12-01,moved up,False,39782.24
+469,2022-09-02,new level,2022-04-10,moved up,False,59499.24
+469,2022-10-02,new level,2022-04-10,moved up,False,59368.15
+469,2022-11-01,new level,2022-10-03,moved up,True,59039.61
+469,2022-12-01,new level,2022-10-27,moved up,False,63683.92
+470,2021-12-31,no recent change,,,False,-169.08
+470,2022-09-02,no recent change,,,False,294.29
+470,2022-10-02,no recent change,,,False,356.55
+470,2022-11-01,new level,2022-10-03,moved up,True,2815.73
+470,2022-12-01,new level,2022-10-17,moved up,False,4978.88
+471,2021-12-31,new level,2021-12-01,moved up,False,2111.01
+471,2022-09-02,no recent change,,,False,328.28
+471,2022-10-02,no recent change,,,False,325.11
+471,2022-11-01,no recent change,,,False,303.45
+471,2022-12-01,no recent change,,,False,292.11
+472,2021-12-31,no recent change,,,False,164.89
+472,2022-09-02,no recent change,,,False,183.45
+472,2022-10-02,no recent change,,,False,166.36
+472,2022-11-01,no recent change,,,False,161.15
+472,2022-12-01,no recent change,,,False,156.56
+473,2021-12-31,new level,2021-11-16,partial drop,False,155.3
+473,2022-09-02,new level,2022-07-29,moved up,False,410.83
+473,2022-10-02,no recent change,,,False,144.11
+473,2022-11-01,new level,2022-10-03,moved up,True,347.47
+473,2022-12-01,no recent change,,,False,149.25
+474,2021-12-31,no recent change,,,False,-63.82
+474,2022-09-02,no recent change,,,False,-41.13
+474,2022-10-02,no recent change,,,False,-36.64
+474,2022-11-01,no recent change,,,False,-32.64
+474,2022-12-01,no recent change,,,False,-29.07
+475,2021-12-31,no recent change,,,False,298.6
+475,2022-09-02,no recent change,,,False,276.2
+475,2022-10-02,no recent change,,,False,275.32
+475,2022-11-01,no recent change,,,False,272.78
+475,2022-12-01,no recent change,,,False,269.72
+476,2021-12-31,new level,2021-10-17,moved up,False,46835.86
+476,2022-09-02,new level,2022-07-24,partial drop,False,32262.62
+476,2022-10-02,new level,2022-07-24,partial drop,False,32262.62
+476,2022-11-01,new level,2022-07-24,partial drop,False,32262.62
+476,2022-12-01,new level,2022-07-24,partial drop,False,32262.62
+477,2021-12-31,no recent change,2020-07-24,moved up,False,6000.47
+477,2022-09-02,new level,2022-05-20,moved up,False,7134.71
+477,2022-10-02,new level,2022-05-20,moved up,False,6825.99
+477,2022-11-01,new level,2022-05-20,moved up,False,6711.7
+477,2022-12-01,no recent change,2022-05-20,moved up,False,6756.5
+478,2021-12-31,no recent change,,,False,275.83
+478,2022-09-02,new level,2022-03-11,moved up,False,1194.72
+478,2022-10-02,no recent change,2022-03-11,moved up,False,1140.7
+478,2022-11-01,no recent change,2022-03-11,moved up,False,1045.8
+478,2022-12-01,no recent change,2022-03-11,moved up,False,998.69
+479,2021-12-31,no recent change,,,False,353.86
+479,2022-09-02,no recent change,,,False,419.24
+479,2022-10-02,no recent change,,,False,406.77
+479,2022-11-01,no recent change,,,False,406.77
+479,2022-12-01,no recent change,,,False,404.06
+480,2021-12-31,no recent change,,,False,187.24
+480,2022-09-02,no recent change,,,False,182.91
+480,2022-10-02,no recent change,,,False,181.53
+480,2022-11-01,no recent change,,,False,178.32
+480,2022-12-01,no recent change,,,False,176.72
+481,2021-12-31,no recent change,,,False,631.93
+481,2022-09-02,no recent change,,,False,512.92
+481,2022-10-02,no recent change,,,False,503.58
+481,2022-11-01,no recent change,,,False,488.43
+481,2022-12-01,no recent change,,,False,482.09
+482,2021-12-31,no recent change,,,False,-93.43
+482,2022-09-02,no recent change,,,False,-38.78
+482,2022-10-02,no recent change,,,False,-27.5
+482,2022-11-01,no recent change,,,False,-31.36
+482,2022-12-01,no recent change,,,False,-23.79
+483,2021-12-31,no recent change,,,False,351.57
+483,2022-09-02,no recent change,,,False,284.33
+483,2022-10-02,no recent change,,,False,283.71
+483,2022-11-01,no recent change,,,False,281.49
+483,2022-12-01,no recent change,,,False,281.55
+484,2021-12-31,new level,2021-12-02,moved up,True,-116.11
+484,2022-09-02,no recent change,,,False,-215.48
+484,2022-10-02,no recent change,,,False,-209.65
+484,2022-11-01,new level,2022-10-03,moved up,True,-31.08
+484,2022-12-01,no recent change,,,False,-198.31
+485,2021-12-31,no recent change,2020-02-05,"drained, still active",False,-61.2
+485,2022-09-02,no recent change,2020-02-05,"drained, still active",False,-19.6
+485,2022-10-02,no recent change,2020-02-05,"drained, still active",False,-10.99
+485,2022-11-01,no recent change,2020-02-05,"drained, still active",False,-18.25
+485,2022-12-01,no recent change,2020-02-05,"drained, still active",False,-22.55
+486,2021-12-31,no recent change,,,False,12878.48
+486,2022-09-02,new level,2022-05-25,moved up,False,12567.09
+486,2022-10-02,new level,2022-05-25,moved up,False,12567.09
+486,2022-11-01,new level,2022-05-25,moved up,False,12539.97
+486,2022-12-01,no recent change,2022-05-25,moved up,False,12355.93
+487,2021-12-31,no recent change,,,False,3556.85
+487,2022-09-02,no recent change,2022-01-25,partial drop,False,1213.08
+487,2022-10-02,no recent change,2022-01-25,partial drop,False,1213.08
+487,2022-11-01,no recent change,2022-01-25,partial drop,False,1200.38
+487,2022-12-01,no recent change,2022-01-25,partial drop,False,1290.03
+488,2021-12-31,new level,2021-12-01,partial drop,False,2521.73
+488,2022-09-02,new level,2022-07-04,parked and left,False,1996.53
+488,2022-10-02,new level,2022-07-04,parked and left,False,1857.03
+488,2022-11-01,new level,2022-07-04,parked and left,False,1683.32
+488,2022-12-01,new level,2022-07-04,parked and left,False,1420.25
+489,2021-12-31,no recent change,,,False,109.32
+489,2022-09-02,no recent change,,,False,170.65
+489,2022-10-02,no recent change,,,False,195.58
+489,2022-11-01,no recent change,,,False,201.65
+489,2022-12-01,new level,2022-11-02,moved up,True,2675.09
+490,2021-12-31,no recent change,2020-04-05,partial drop,False,10664.59
+490,2022-09-02,new level,2022-05-10,moved up,False,21057.26
+490,2022-10-02,new level,2022-05-10,moved up,False,21395.24
+490,2022-11-01,new level,2022-05-10,moved up,False,21895.23
+490,2022-12-01,no recent change,2022-05-10,moved up,False,22037.32
+491,2021-12-31,steady trend,,,False,-134.38
+491,2022-09-02,no recent change,,,False,-105.96
+491,2022-10-02,no recent change,,,False,-100.82
+491,2022-11-01,no recent change,,,False,-98.81
+491,2022-12-01,no recent change,,,False,-97.16
+492,2021-12-31,new level,2021-12-01,moved up,False,968.5
+492,2022-09-02,no recent change,,,False,-13.64
+492,2022-10-02,no recent change,,,False,-17.19
+492,2022-11-01,no recent change,,,False,-13.64
+492,2022-12-01,no recent change,,,False,-15.1
+493,2021-12-31,no recent change,,,False,-6.15
+493,2022-09-02,new level,2022-08-04,parked and left,True,185.55
+493,2022-10-02,new level,2022-09-02,moved up,False,9493.42
+493,2022-11-01,no recent change,,,False,11.59
+493,2022-12-01,new level,2022-11-01,moved up,False,1149.81
+494,2021-12-31,no recent change,2020-06-09,moved up,False,1178.24
+494,2022-09-02,no recent change,2020-06-09,moved up,False,508.68
+494,2022-10-02,no recent change,,,False,593.93
+494,2022-11-01,no recent change,,,False,572.24
+494,2022-12-01,no recent change,,,False,568.09
+495,2021-12-31,no recent change,,,False,771.85
+495,2022-09-02,no recent change,,,False,627.32
+495,2022-10-02,no recent change,,,False,622.44
+495,2022-11-01,no recent change,,,False,619.16
+495,2022-12-01,no recent change,,,False,598.59
+496,2021-12-31,no recent change,,,False,5697.48
+496,2022-09-02,no recent change,,,False,6837.46
+496,2022-10-02,no recent change,,,False,6942.74
+496,2022-11-01,no recent change,,,False,7052.62
+496,2022-12-01,no recent change,,,False,7120.74
+497,2021-12-31,no recent change,,,False,3869.62
+497,2022-09-02,no recent change,,,False,4468.72
+497,2022-10-02,no recent change,,,False,4395.41
+497,2022-11-01,no recent change,,,False,4358.36
+497,2022-12-01,no recent change,,,False,4295.62
+498,2021-12-31,no recent change,2020-06-04,partial drop,False,69041.79
+498,2022-09-02,steady trend,2020-06-04,partial drop,False,71880.7
+498,2022-10-02,no recent change,2020-06-04,partial drop,False,72041.89
+498,2022-11-01,no recent change,2020-06-04,partial drop,False,72435.97
+498,2022-12-01,no recent change,2020-06-04,partial drop,False,72779.6
+499,2021-12-31,no recent change,,,False,246.19
+499,2022-09-02,no recent change,,,False,219.03
+499,2022-10-02,no recent change,,,False,213.77
+499,2022-11-01,no recent change,,,False,213.77
+499,2022-12-01,no recent change,,,False,213.77
+500,2021-12-31,no recent change,,,False,-111.83
+500,2022-09-02,no recent change,,,False,-131.18
+500,2022-10-02,no recent change,,,False,-131.18
+500,2022-11-01,no recent change,,,False,-126.35
+500,2022-12-01,no recent change,,,False,-126.35

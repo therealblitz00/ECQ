@@ -51,7 +51,7 @@ notebooks/         one self-contained notebook per sprint (the deliverables), de
                    as percent-format .py scripts and converted with jupytext
 notebooks/drafts/  working drafts of each Sprint 3 topic (not deliverables; their code and
                    text move into notebook 03)
-reports/figures/   exported figures
+reports/figures/   exported figures (sprint3/: figures saved by the Sprint 3 drafts)
 reports/           presentation notes (e.g. sprint2_sections_12_13_briefing.md)
 ```
 
@@ -119,6 +119,7 @@ To do:
 - [x] Change points per account (draft `notebooks/drafts/03_change_points.py`): `ruptures` (PELT, l1, regimes ≥ 30 days) on the balance scaled by its normal movement, penalty chosen with artificial shifts (factor 5: 87% of 3-unit shifts found, 1.8 changes/year); replaces D7, which flagged the payday cycle and missed jumps in large accounts. As a level forecast it does not beat the median of the last 30 days
 - [x] Calendar table, payday detection, aligned profile, and recurring debits (draft `notebooks/drafts/03_calendar_payday.py`, T9–T12): shared calendar through Jan 2023; causal payday anchor + weekend rule + extra months (271/500 accounts at `2022-11-01`, 0.4% middle-of-month chance control); payday-aligned profile (`tol=1`) wins 3/4 tuning folds on near-zero accounts with robust EUR gain (-€6.11 MAE overall, -€12.66 on payday accounts) and serves as the base for T15; robust `Seed & Recover` recurring debits (115 active debits in 97 accounts) rejected for forecasting under the decision rule and kept for T7/business analysis
 - [x] Types of drain and level change (draft `notebooks/drafts/03_drain_types.py`, T2): change points turned into events (level changes, peaks, trends, recent changes in the last 30 days) and typed from size, speed, level after, activity after and return. At the last cut only 2 accounts drained and stopped (328, provisional; 152, overdraft since 5 Aug 2022, confirmed in the unrepaired columns), stable across thresholds; about 17 drained but still active (8–28 depending on the threshold); 50 with money parked for months and then gone. Account state per cut for T3: about 395 no recent change, 90 new level (180 days), 5–13 steady trend
+- [x] Anomaly segmentation (draft `notebooks/drafts/03_anomaly_segments.py`, T3): account states first (drained and stopped, new level 30+ days, new level in the last 30 days, steady trend), then the Sprint 1 rule without the 20% flag. About 1 account in 4 changes group against Sprint 2; only 1 in 4 accounts flagged by the 20% rule is an anomaly, the rest are ordinary salary accounts (`reports/figures/sprint3/03_rule20_flagged_accounts.png`). Own forecasts for the anomaly groups (medians since the change, linear/damped trend, compounded daily rate) are rejected: +265 points of official MAPE (95% CI +55 to +621), 0/4 folds, almost all from accounts whose level changed in the last 30 days (medians over-forecast balances that just fell near zero); they do better in euros and are kept as the alternative for a euro evaluation. Adopted: no 20% flag, last balance for drained and stopped accounts (3 cases), recent-range guard only (level-shift guard dropped). Against Sprint 2: official MAPE +1.5 points (−0.8 to +4.7), median per-account −1.7 (−3.1 to +0.4), MAE −€31 (−€69 to −€1), 3/4 folds; does not pass rule 12 strictly, kept as the simpler version without rules tuned on the scored folds. Known cost: slow drains towards zero (accounts 204, 349) lose the accidental protection of the 20% rule
 - [ ] Anomalies in the data and in forecast errors; cleaning rule for isolated jumps that revert
 - [ ] Suspicious-activity scan through the signature of each typology in the daily balance: structuring, pass-through/money mules, unexplained inflows, account draining, salami slicing, transfers and cycles between accounts, funnel accounts, kiting, reactivated dormant accounts, bust-out, pension/payroll fraud, weekend movements, fabricated amounts, change of pattern
 - [ ] Propensity for large purchases; suspicion score per account with manual inspection of the top cases
@@ -126,6 +127,9 @@ To do:
 - [ ] Better choice of the near-zero accounts that a simple level forecasts well
 - [ ] Optimise the best models (hyperparameters, features, ensembles) and re-evaluate the MAPE
 - [ ] Presentation visuals
+- [ ] Repeat the guard test (T3) on the final champion pipeline: drop any guard that does not improve it by the decision rule
+- [ ] If the final evaluation is in euros: test the median since the estimated day of the change for accounts whose level changed in the last 30 days (T3: −€2 051 MAE on that group, CI below zero)
+- [ ] Detector of slow drains towards zero (ramps rather than steps), which neither the change points nor the 20% rule catch reliably
 
 ### Final Submission
 - [ ] Final 30-day forecasts for all accounts

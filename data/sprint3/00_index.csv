@@ -1,7 +1,24 @@
 file,description,rows,columns
 03_s3_reference_pipelines.csv,"Last value, Sprint 2 pipeline and adopted pipeline on the four tuning folds: all measures, with and without the largest contributor",24,11
 03_s3_offset_sensitivity.csv,"Official MAPE of the references with an offset of 0.5, 1 and 5 EUR in the denominator, mean over the four tuning folds",3,3
+03_s6_calendar_table.csv,"Shared daily calendar table (2020-01-01 to 2023-01-31): business days, holidays, bday_to_end, day-8 rule, extra months",1127,16
+03_s6_calendar_table_check.csv,Observed share changing and large-inflow share across calendar table flags,6,2
+03_s6_payday_event_comparison.csv,"Tuning-cut mean: top monthly inflow vs any large inflow across thresholds, with middle-of-month chance control",8,3
+03_s6_payday_cut_summary.csv,Payday detection summary across all 5 cuts,5,8
+03_s6_payday_stability.csv,Stability of detected payday anchor and weekend rule from 2021-12-31 to 2022-11-01,5,1
+03_s6_payday_top_anchors.csv,"Anchor breakdown at last tuning cut (2022-11-01): counts, hit shares, extra-month counts",40,6
+03_s6_payday_per_account_last_tuning.csv,Per-account payday attributes learned strictly before 2022-11-01,500,14
+03_s6_aligned_profile_near_zero.csv,T11 near-zero segment comparison across 4 tuning folds (with and without top contributor),12,11
+03_s6_aligned_profile_near_zero_bootstrap.csv,"T11 near-zero paired bootstrap 95% CI (aligned tol=1 minus dom, all near-zero and payday-only)",12,6
+03_s6_aligned_profile_gbm.csv,"T11 volatile LightGBM comparison across 4 tuning folds (raw and zeroed, with and without top contributor)",8,12
+03_s6_aligned_profile_gbm_bootstrap.csv,T11 volatile LightGBM paired bootstrap 95% CI (aligned tol=1 minus dom),12,6
 03_s6_aligned_profile_pipeline.csv,"Payday-aligned profile inside the adopted pipeline against the adopted pipeline: all measures by tuning fold, on all accounts and on near-zero accounts with and without a payday",40,12
 03_s6_aligned_profile_choice.csv,"Near-zero accounts by the option chosen per account, with the calendar-day and the payday-aligned profile",8,6
 03_s6_aligned_profile_decision.csv,"Rule 12 for the payday-aligned profile inside the adopted pipeline, with and without the bootstrap interval condition",2,10
+03_s6_recurring_debits_summary.csv,T12 comparison across 4 tuning cuts: D2 baseline vs Seed & Recover active debits and outflow anchors,4,8
+03_s6_recurring_debits_last_tuning.csv,Active recurring debits detected by Seed & Recover before 2022-11-01,115,12
+03_s6_recurring_debits_direct_test.csv,T12 Test A: direct addition of projected recurring debits on 4 tuning folds,4,10
+03_s6_recurring_debits_direct_bootstrap.csv,T12 Test A paired bootstrap 95% CI,6,5
+03_s6_recurring_debits_gbm.csv,T12 Test B: Volatile LightGBM with vs without T12 recurring-debit features across 4 tuning folds,8,12
+03_s6_recurring_debits_gbm_bootstrap.csv,T12 Test B paired bootstrap 95% CI (GBM aligned + T12 minus T11),12,6
 03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",1,7

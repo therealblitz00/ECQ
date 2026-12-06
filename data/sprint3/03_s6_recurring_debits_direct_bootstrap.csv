@@ -1,0 +1,7 @@
+metric,diff,ci95_low,ci95_high,test
+MAPE (official) [p.p.],1.5574100342944632,0.6898383816676329,2.8452087974705442,near-zero: aligned + P_rec vs aligned
+median per-account MAPE [p.p.],0.8511623857081219,0.042842190748525175,2.206416637548741,near-zero: aligned + P_rec vs aligned
+MAE (EUR),0.8494972375685668,0.5451504400168243,1.1722708559677504,near-zero: aligned + P_rec vs aligned
+MAPE (official) [p.p.],-56.28244941411316,-107.22541643659436,-12.24642829487736,accounts with P_rec: naive + cum P_rec vs naive
+median per-account MAPE [p.p.],14.480151316424667,-20.336141782325676,48.175075285636524,accounts with P_rec: naive + cum P_rec vs naive
+MAE (EUR),-21.361962121211974,-43.448448329579506,-0.5060829672226573,accounts with P_rec: naive + cum P_rec vs naive

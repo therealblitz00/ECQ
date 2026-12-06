@@ -1,0 +1,6 @@
+cut,role,accounts_with_payday,pct_with_payday,bday_end_count,dom_next_8_count,extra_jul_or_dec,extra_both_jul_dec
+2021-12-31,tuning,299,59.8,92,58,102,54
+2022-09-02,tuning,268,53.6,89,59,105,57
+2022-10-02,tuning,284,56.8,94,59,111,58
+2022-11-01,tuning,271,54.2,87,59,107,57
+2022-12-01,reserved,281,56.2,89,60,109,59

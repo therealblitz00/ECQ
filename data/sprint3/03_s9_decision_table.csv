@@ -1,1 +1,2 @@
 section,task,question,alternatives,judged by,result,decision
+6,T11,Does the payday-aligned profile improve the adopted pipeline?,"calendar-day profile (+/-2 days) vs payday-aligned profile (+/-1 day from each account's payday, calendar-day profile for accounts without one), inside the adopted pipeline",rule 12 on all accounts over the four tuning folds,"official MAPE -0.23 p.p. (CI -0.37 to -0.08), median per-account -0.75 p.p., MAE -2.0 EUR, folds won 4 of 4",accepted

@@ -1,4 +1,7 @@
 file,description,rows,columns
 03_s3_reference_pipelines.csv,"Last value, Sprint 2 pipeline and adopted pipeline on the four tuning folds: all measures, with and without the largest contributor",24,11
 03_s3_offset_sensitivity.csv,"Official MAPE of the references with an offset of 0.5, 1 and 5 EUR in the denominator, mean over the four tuning folds",3,3
-03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",0,7
+03_s6_aligned_profile_pipeline.csv,"Payday-aligned profile inside the adopted pipeline against the adopted pipeline: all measures by tuning fold, on all accounts and on near-zero accounts with and without a payday",40,12
+03_s6_aligned_profile_choice.csv,"Near-zero accounts by the option chosen per account, with the calendar-day and the payday-aligned profile",8,6
+03_s6_aligned_profile_decision.csv,"Rule 12 for the payday-aligned profile inside the adopted pipeline, with and without the bootstrap interval condition",2,10
+03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",1,7

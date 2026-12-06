@@ -1,0 +1,3 @@
+candidate,folds won,MAPE (official): difference,"MAPE (official), without top account: difference",median per-account MAPE: difference,MAPE |actual|>=100: difference,MAE (EUR): difference,official MAPE: ci95 low,official MAPE: ci95 high,accepted (rule 12),accepted (rule 12 with the interval)
+"adopted pipeline, payday-aligned profile (all accounts)",4 of 4,-0.22796916654404598,-0.228426018581235,-0.7515652670020323,-0.4059498305131708,-2.0013228333335746,-0.3700929493071975,-0.07832453954345982,True,True
+"adopted pipeline, payday-aligned profile (near-zero accounts)",4 of 4,-0.5676957284821569,-0.5705375234730887,-0.3627260364818774,-1.3638123752410678,-4.970416254416477,-0.9305333659870995,-0.19646330934344408,True,True

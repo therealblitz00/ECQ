@@ -388,18 +388,20 @@ NEAR_OPTIONS = ["guarded profile", "zero", "last value"]
 GUARDS_ON = (True, True)                    # (recent-range guard, level-shift guard)
 
 
-def tune_gate(e, m):
-    """Gate threshold and profile factor for the cut e, tuned on the two windows before it using accounts in m."""
-    inner = [(e - 60, profile_parts(e - 60)), (e - 30, profile_parts(e - 30))]
+def tune_gate(e, m, profile=None):
+    """Gate threshold and profile factor for the cut e, tuned on the two windows before it using accounts in m.
+    `profile` is the function that builds the calendar profile (default: by calendar day, `profile_parts`)."""
+    profile = profile or profile_parts
+    inner = [(e - 60, profile(e - 60)), (e - 30, profile(e - 30))]
     scores = {(q, sh): sum(100 * np.mean(ape(B[m, ie:ie + HORIZON], gated(P, C, q, sh)[m])) for ie, (P, C) in inner)
               for q in Q_GRID for sh in S_GRID}
     return min(scores, key=scores.get)
 
 
-def near_options(e, q, sh, guard=GUARDS_ON):
+def near_options(e, q, sh, guard=GUARDS_ON, profile=None):
     """The three near-zero forecasts for the HORIZON days after column e, stacked as (accounts, HORIZON, 3)."""
     T = B[:, :e]
-    P, C = profile_parts(e)
+    P, C = (profile or profile_parts)(e)
     G = gated(P, C, q, sh)
     if guard[0]:
         G = recent_range_guard(G, T)
@@ -408,23 +410,25 @@ def near_options(e, q, sh, guard=GUARDS_ON):
     return np.stack([G, np.zeros_like(G), np.repeat(T[:, -1:], HORIZON, 1)], axis=2)
 
 
-def near_choice(e, q, sh, guard=GUARDS_ON):
+def near_choice(e, q, sh, guard=GUARDS_ON, profile=None):
     """Per account: index of the near-zero option with the lowest MAPE summed over the two windows before e."""
     score = np.zeros((N_ACC, len(NEAR_OPTIONS)))
     for ie in (e - 60, e - 30):
-        opts = near_options(ie, q, sh, guard)
+        opts = near_options(ie, q, sh, guard, profile)
         Ain = B[:, ie:ie + HORIZON]
         for k in range(len(NEAR_OPTIONS)):
             score[:, k] += np.nan_to_num(mape_per_account(Ain, opts[:, :, k]), nan=0.0)
     return score.argmin(1)
 
 
-def near_forecast(e, tune_mask, guard=GUARDS_ON):
-    """Near-zero forecast of every account (only used for the accounts of the near-zero group)."""
-    q, sh = tune_gate(e, tune_mask)
-    opts = near_options(e, q, sh, guard)
-    pick = near_choice(e, q, sh, guard)
-    return np.take_along_axis(opts, pick[:, None, None].repeat(HORIZON, 1), axis=2)[:, :, 0]
+def near_forecast(e, tune_mask, guard=GUARDS_ON, profile=None, return_pick=False):
+    """Near-zero forecast of every account (only used for the accounts of the near-zero group). With return_pick, also
+    the option chosen for each account (0 guarded profile, 1 zero, 2 last value)."""
+    q, sh = tune_gate(e, tune_mask, profile)
+    opts = near_options(e, q, sh, guard, profile)
+    pick = near_choice(e, q, sh, guard, profile)
+    F = np.take_along_axis(opts, pick[:, None, None].repeat(HORIZON, 1), axis=2)[:, :, 0]
+    return (F, pick) if return_pick else F
 
 # %%
 WEIGHT_CAP = 10.0
@@ -607,6 +611,464 @@ save_result(offset_table, "03_s3_offset_sensitivity", "Official MAPE of the refe
 #
 # *When does money come in for each account, and does a profile aligned with that day forecast better?* (T9 to T12;
 # draft `03_calendar_payday.py`.)
+#
+# This section is being filled in. For now it holds the pieces of the calendar draft that the forecast needs (the
+# calendar table of T9, the payday of each account of T10 and the payday-aligned profile of T11, copied without
+# change) and one test: whether the aligned profile improves the adopted pipeline. The analyses that justify each
+# choice of T9 to T12 (event definitions, chance control, stability, window width, recurring debits) come in from the
+# draft with their text.
+
+# %%
+try:
+    import holidays as _holidays
+except ImportError:
+    _holidays = None
+
+MIN_INFLOW_EUR = 5.0        # ignore sub-5 EUR rounding/dust when picking the monthly top inflow
+PAYDAY_MIN_SHARE = 0.60     # minimum share of observed months matched within +/-1 day
+EXTRA_RATIO_MIN = 1.50      # July/December ratio vs ordinary months of the same year to flag extra payments
+dates = bal.columns
+dB = np.diff(B, axis=1, prepend=np.nan)
+valid_obs = np.isfinite(dB)
+
+
+def _easter_sunday(year):
+    """Gregorian Easter Sunday (Butcher's algorithm), used if the `holidays` package is absent."""
+    a = year % 19
+    b, c = divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return pd.Timestamp(year=year, month=month, day=day + 1)
+
+
+def portugal_holidays(years):
+    """Set of Portuguese national public holiday dates for `years`."""
+    if _holidays is not None:
+        return set(pd.Timestamp(d) for d in _holidays.Portugal(years=years))
+    fixed = [(1, 1), (4, 25), (5, 1), (6, 10), (8, 15), (10, 5), (11, 1), (12, 1), (12, 8), (12, 25)]
+    out = set()
+    for y in years:
+        for mo, da in fixed:
+            out.add(pd.Timestamp(year=y, month=mo, day=da))
+        easter = _easter_sunday(y)
+        out.add(easter - pd.Timedelta(days=2))     # Sexta-feira Santa
+        out.add(easter)                             # Domingo de Pascoa
+        out.add(easter + pd.Timedelta(days=60))    # Corpo de Deus
+    return out
+
+
+def build_calendar_table(start_date="2020-01-01", end_date="2023-01-31"):
+    """Daily calendar table from start_date through end_date inclusive (covers all history plus Jan 2023)."""
+    idx = pd.date_range(start_date, end_date, freq="D", name="date")
+    years = range(idx.min().year, idx.max().year + 1)
+    pt_hol = portugal_holidays(years)
+
+    df = pd.DataFrame(index=idx)
+    df["year"] = idx.year
+    df["month"] = idx.month
+    df["dom"] = idx.day
+    df["dow"] = idx.dayofweek
+    df["days_in_month"] = idx.days_in_month
+    df["days_to_month_end"] = df["dom"] - df["days_in_month"]       # 0 on last calendar day
+    df["is_weekend"] = df["dow"] >= 5
+    df["is_holiday"] = idx.isin(pt_hol)
+    df["is_business_day"] = ~df["is_weekend"]                        # Monday-Friday (bank booking days in this data)
+    df["is_working_day"] = ~df["is_weekend"] & ~df["is_holiday"]     # weekdays excluding Portuguese national holidays
+
+    # Business day index from start and from end of month (0 = last weekday of month, -1 = second-to-last, ...)
+    periods = idx.to_period("M")
+    b_mask = df["is_business_day"]
+    b_idx = idx[b_mask]
+    df["bday_of_month"] = pd.Series(pd.NA, index=idx, dtype="Int64")
+    df["bday_to_end"] = pd.Series(pd.NA, index=idx, dtype="Int64")
+    df.loc[b_idx, "bday_of_month"] = (
+        pd.Series(np.arange(len(b_idx)), index=b_idx).groupby(periods[b_mask]).rank(ascending=True).astype("Int64")
+    )
+    df.loc[b_idx, "bday_to_end"] = -(
+        pd.Series(np.arange(len(b_idx)), index=b_idx).groupby(periods[b_mask]).rank(ascending=False).astype("Int64") - 1
+    )
+
+    # Rule of the 8th: the 8th if Mon-Fri, else next Monday (matches Sprint 1 D3, including 8 Dec)
+    day8_dates = set()
+    for m in periods.unique():
+        d8 = pd.Timestamp(year=m.year, month=m.month, day=8)
+        while d8.dayofweek >= 5:
+            d8 += pd.Timedelta(days=1)
+        day8_dates.add(d8)
+    df["is_day8_rule"] = idx.isin(day8_dates)
+
+    df["is_july"] = df["month"] == 7
+    df["is_december"] = df["month"] == 12
+    df["is_extra_month"] = df["month"].isin([7, 12])
+    return df
+
+
+
+cal_table = build_calendar_table(dates.min(), "2023-01-31")
+
+
+def build_anchor_schedule(cal_df):
+    """For each month period in cal_df, map every candidate payday anchor to its exact timestamp.
+    Anchors avoid duplicates: calendar days 1..30 with next/prev weekday rules (31-prev equals bday_end 0),
+    plus business days from month end (0, -1, -2) and from month start (1, 2, 3)."""
+    periods = cal_df.index.to_period("M").unique()
+    anchor_keys = (
+        [("bday_end", b) for b in (0, -1, -2)]
+        + [("bday_start", b) for b in (1, 2, 3)]
+        + [("dom_next", k) for k in range(1, 31)]
+        + [("dom_prev", k) for k in range(1, 31)]
+    )
+    rows = {}
+    for m in periods:
+        d0, d1 = m.to_timestamp(how="start"), m.to_timestamp(how="end")
+        sub = cal_df.loc[d0:d1]
+        dim = d1.day
+        rec = {}
+        for b in (0, -1, -2):
+            rec[("bday_end", b)] = sub.index[sub["bday_to_end"] == b][0]
+        for b in (1, 2, 3):
+            rec[("bday_start", b)] = sub.index[sub["bday_of_month"] == b][0]
+        for k in range(1, 31):
+            dk = pd.Timestamp(year=m.year, month=m.month, day=min(k, dim))
+            dn = dk
+            while dn.dayofweek >= 5:
+                dn += pd.Timedelta(days=1)
+            rec[("dom_next", k)] = dn
+            dp = dk
+            while dp.dayofweek >= 5:
+                dp -= pd.Timedelta(days=1)
+            rec[("dom_prev", k)] = dp
+        rows[m] = rec
+    return anchor_keys, rows
+
+
+
+anchor_keys, anchor_schedule = build_anchor_schedule(cal_table)
+day_to_col = {d: i for i, d in enumerate(dates)}
+all_periods = dates.to_period("M")
+u_months = all_periods.unique()
+
+# Each account's largest inflow of each month (at least EUR 5), and the months in which it was observed
+top_in_mask = np.zeros(dB.shape, dtype=bool)
+month_observed = np.zeros((B.shape[0], len(u_months)), dtype=bool)
+for mi, m in enumerate(u_months):
+    cols = np.flatnonzero(all_periods == m)
+    month_observed[:, mi] = valid_obs[:, cols].any(axis=1)
+    sub_dB = np.where(dB[:, cols] >= MIN_INFLOW_EUR, dB[:, cols], -np.inf)
+    best_col = np.argmax(sub_dB, axis=1)
+    has_in = np.max(sub_dB, axis=1) > 0
+    rows_idx = np.flatnonzero(has_in)
+    top_in_mask[rows_idx, cols[best_col[rows_idx]]] = True
+
+
+def _precompute_anchor_hits(ev_mask):
+    """Boolean (accounts x anchors x months) arrays for exact-day hit, +/-1 day hit, and matched amount."""
+    n_acc, n_anc, n_m = B.shape[0], len(anchor_keys), len(u_months)
+    hit_exact = np.zeros((n_acc, n_anc, n_m), dtype=bool)
+    hit_tol1 = np.zeros((n_acc, n_anc, n_m), dtype=bool)
+    matched_amt = np.full((n_acc, n_anc, n_m), np.nan, dtype=np.float32)
+    n_days = len(dates)
+    for mi, m in enumerate(u_months):
+        for ai, ak in enumerate(anchor_keys):
+            ad = anchor_schedule[m][ak]
+            j = day_to_col.get(ad)
+            if j is None:
+                continue
+            hit_exact[:, ai, mi] = ev_mask[:, j]
+            lo, hi = max(0, j - 1), min(n_days, j + 2)
+            win = ev_mask[:, lo:hi]
+            h1 = win.any(axis=1)
+            hit_tol1[:, ai, mi] = h1
+            if h1.any():
+                vals = np.where(win[h1], dB[h1, lo:hi], np.nan)
+                matched_amt[h1, ai, mi] = np.nanmax(vals, axis=1)
+    return hit_exact, hit_tol1, matched_amt
+
+
+
+top_exact, top_tol1, top_amt = _precompute_anchor_hits(top_in_mask)
+TYPE_PRIORITY = {"bday_end": 4, "dom_next": 3, "bday_start": 2, "dom_prev": 1}
+tie_bonus = np.array([TYPE_PRIORITY[k[0]] * 1e-6 for k in anchor_keys])
+
+
+def detect_paydays(end_date, min_share=PAYDAY_MIN_SHARE, extra_ratio=EXTRA_RATIO_MIN, min_months=6):
+    """Causal payday attributes for every account using only months strictly completed by `end_date`."""
+    end_ts = pd.Timestamp(end_date)
+    complete_m = np.array([m.to_timestamp(how="end") <= end_ts for m in u_months])
+    m_sel = u_months[complete_m]
+    m_years = np.array([m.year for m in m_sel])
+    m_nums = np.array([m.month for m in m_sel])
+
+    obs_cnt = month_observed[:, complete_m].sum(axis=1)
+    denom = np.maximum(obs_cnt, 1)[:, None]
+    s_tol1 = top_tol1[:, :, complete_m].sum(axis=2) / denom
+    s_exact = top_exact[:, :, complete_m].sum(axis=2) / denom
+
+    score = s_tol1 + 1e-3 * s_exact + tie_bonus[None, :]
+    best_i = np.argmax(score, axis=1)
+    idx_acc = np.arange(B.shape[0])
+    best_s1 = s_tol1[idx_acc, best_i]
+    best_se = s_exact[idx_acc, best_i]
+    has_payday = (obs_cnt >= min_months) & (best_s1 >= min_share)
+
+    # Extra-payment months (July / December vs ordinary months of the same year)
+    A_best = top_amt[idx_acc, best_i, :][:, complete_m].astype(float)
+    ratios_jul, ratios_dec = [], []
+    for y in np.unique(m_years):
+        in_y = m_years == y
+        ord_mask = in_y & ~np.isin(m_nums, [7, 12])
+        if not ord_mask.any():
+            continue
+        ord_med = np.nanmedian(A_best[:, ord_mask], axis=1)
+        ord_med = np.where(ord_med > 0, ord_med, np.nan)
+        if (in_y & (m_nums == 7)).any():
+            ratios_jul.append(np.nanmedian(A_best[:, in_y & (m_nums == 7)], axis=1) / ord_med)
+        if (in_y & (m_nums == 12)).any():
+            ratios_dec.append(np.nanmedian(A_best[:, in_y & (m_nums == 12)], axis=1) / ord_med)
+
+    jul_ratio = np.nanmedian(np.column_stack(ratios_jul), axis=1) if ratios_jul else np.full(B.shape[0], np.nan)
+    dec_ratio = np.nanmedian(np.column_stack(ratios_dec), axis=1) if ratios_dec else np.full(B.shape[0], np.nan)
+    extra_jul = has_payday & (jul_ratio >= extra_ratio)
+    extra_dec = has_payday & (dec_ratio >= extra_ratio)
+
+    anchor_type = np.where(has_payday, [anchor_keys[i][0] for i in best_i], "none")
+    anchor_val = np.where(has_payday, [anchor_keys[i][1] for i in best_i], 0)
+    weekend_rule = np.select(
+        [anchor_type == "dom_next", anchor_type == "dom_prev", np.isin(anchor_type, ["bday_end", "bday_start"])],
+        ["next_bday", "prev_bday", "bday_index"],
+        default="none",
+    )
+    anchor_label = np.where(has_payday, [f"{anchor_keys[i][0]}:{anchor_keys[i][1]}" for i in best_i], "none")
+
+    return pd.DataFrame({
+        "has_payday": has_payday,
+        "anchor_label": anchor_label,
+        "anchor_type": anchor_type,
+        "anchor_val": anchor_val.astype(int),
+        "weekend_rule": weekend_rule,
+        "months_observed": obs_cnt,
+        "share_tol1": np.round(best_s1, 3),
+        "share_exact": np.round(best_se, 3),
+        "jul_ratio": np.round(jul_ratio, 2),
+        "dec_ratio": np.round(dec_ratio, 2),
+        "extra_jul": extra_jul,
+        "extra_dec": extra_dec,
+        "has_extra_months": extra_jul | extra_dec,
+        "has_both_extra": extra_jul & extra_dec,
+    }, index=bal.index)
+
+
+
+anchor_to_id = {k: i for i, k in enumerate(anchor_keys)}
+
+
+def build_signed_phase_matrix(cal_df):
+    """Precompute signed days from expected payday (anchors x days) from 2020-01-01 through 2023-01-31."""
+    # Extend one month past both ends so every day in 2020-01..2023-01 has a prior and next payday
+    ext_dates = pd.date_range("2019-12-01", "2023-02-28", freq="D")
+    b_ext = ext_dates[ext_dates.dayofweek < 5]
+    p_ext = b_ext.to_period("M")
+    b_end_ext = pd.Series(-(pd.Series(np.arange(len(b_ext)), index=b_ext).groupby(p_ext).rank(ascending=False).to_numpy() - 1), index=b_ext)
+    b_sta_ext = pd.Series(pd.Series(np.arange(len(b_ext)), index=b_ext).groupby(p_ext).rank(ascending=True).to_numpy(), index=b_ext)
+
+    anchor_dates = {ak: [] for ak in anchor_keys}
+    for m in ext_dates.to_period("M").unique():
+        d0, d1 = m.to_timestamp(how="start"), m.to_timestamp(how="end")
+        dim = d1.day
+        sub_end, sub_sta = b_end_ext.loc[d0:d1], b_sta_ext.loc[d0:d1]
+        for b in (0, -1, -2):
+            anchor_dates[("bday_end", b)].append(sub_end.index[sub_end == b][0])
+        for b in (1, 2, 3):
+            anchor_dates[("bday_start", b)].append(sub_sta.index[sub_sta == b][0])
+        for k in range(1, 31):
+            dk = pd.Timestamp(year=m.year, month=m.month, day=min(k, dim))
+            dn = dk
+            while dn.dayofweek >= 5:
+                dn += pd.Timedelta(days=1)
+            anchor_dates[("dom_next", k)].append(dn)
+            dp = dk
+            while dp.dayofweek >= 5:
+                dp -= pd.Timedelta(days=1)
+            anchor_dates[("dom_prev", k)].append(dp)
+
+    target_ns = cal_df.index.to_numpy().astype("datetime64[D]")
+    phase = np.zeros((len(anchor_keys), len(cal_df)), dtype=np.int16)
+    for ai, ak in enumerate(anchor_keys):
+        pdates = np.array(sorted(set(anchor_dates[ak])), dtype="datetime64[D]")
+        pos = np.searchsorted(pdates, target_ns, side="right") - 1
+        d_since = (target_ns - pdates[pos]).astype(np.int16)
+        d_to = (pdates[pos + 1] - target_ns).astype(np.int16)
+        phase[ai] = np.where(d_since <= 15, d_since, -d_to)
+    return phase
+
+
+
+signed_phase = build_signed_phase_matrix(cal_table)
+
+
+def anchor_ids_at(end_idx):
+    """Causal anchor index (-1 if no payday) using only completed months strictly before `dates[end_idx - 1]`."""
+    p_df = detect_paydays(dates[end_idx - 1])
+    aids = np.full(B.shape[0], -1, dtype=int)
+    for i, (hp, at, av) in enumerate(zip(p_df["has_payday"], p_df["anchor_type"], p_df["anchor_val"])):
+        if hp:
+            aids[i] = anchor_to_id[(at, int(av))]
+    return aids
+
+
+def aligned_profile_parts(end, anchor_ids, M=365, tol=1, fallback_tol=2):
+    """Payday-aligned profile for accounts with `anchor_ids >= 0`, and `dom` profile for the rest."""
+    has_pd = anchor_ids >= 0
+    T = B[:, :end]
+    hist = np.arange(max(0, end - M), end)
+    P = np.full((B.shape[0], HORIZON), np.nan)
+    C = np.full_like(P, np.nan)
+
+    no_pd_idx = np.flatnonzero(~has_pd)
+    if len(no_pd_idx) > 0:
+        hd = dom[hist]
+        T_no = T[no_pd_idx]
+        for h in range(HORIZON):
+            diff = np.abs(hd - dom[end + h])
+            diff = np.minimum(diff, 31 - diff)
+            X = T_no[:, hist[diff <= fallback_tol]]
+            med = weighted_median_inv(X)
+            P[no_pd_idx, h] = np.where(np.isfinite(med), med, T_no[:, -1])
+            C[no_pd_idx, h] = np.nanmean(np.where(np.isnan(X), np.nan, np.sign(X) == np.sign(med)[:, None]), 1)
+
+    if has_pd.any():
+        for aid in np.unique(anchor_ids[has_pd]):
+            acc_idx = np.flatnonzero(anchor_ids == aid)
+            ph_all = signed_phase[aid]
+            ph_hist = ph_all[hist]
+            T_sub = T[acc_idx]
+            for h in range(HORIZON):
+                diff = np.abs(ph_hist - ph_all[end + h])
+                diff = np.minimum(diff, 30 - diff)
+                X = T_sub[:, hist[diff <= tol]]
+                med = weighted_median_inv(X)
+                P[acc_idx, h] = np.where(np.isfinite(med), med, T_sub[:, -1])
+                C[acc_idx, h] = np.nanmean(np.where(np.isnan(X), np.nan, np.sign(X) == np.sign(med)[:, None]), 1)
+    return P, C
+
+
+
+anchor_cache, aligned_cache = {}, {}
+
+
+def cached_anchor_ids(end_idx):
+    key = dates[end_idx - 1].to_period("M")
+    if key not in anchor_cache:
+        anchor_cache[key] = anchor_ids_at(end_idx)
+    return anchor_cache[key]
+
+
+def aligned_profile(end):
+    """Payday-aligned profile (tol=1) at column `end`, with the payday of each account learned before `end`."""
+    if end not in aligned_cache:
+        aligned_cache[end] = aligned_profile_parts(end, cached_anchor_ids(end), tol=1)
+    return aligned_cache[end]
+
+# %% [markdown]
+# ### Does the payday-aligned profile improve the adopted pipeline?
+#
+# The calendar draft compared the aligned profile with the calendar-day profile on their own, on the near-zero
+# accounts of Sprint 2 (with the 20% flag and both guards). In the pipeline a near-zero account does not simply get
+# the profile: the gate of the profile is tuned on the two windows before the cut, and each account then gets
+# whichever of the guarded profile, zero or the last balance would have done best on those two windows. A better
+# profile only counts where it is chosen. So we put the aligned profile into the adopted pipeline (Sprint 1 segments
+# without the 20% flag, recent-range guard only) and change nothing else. Accounts without a detected payday keep the
+# calendar-day profile, as in the draft.
+
+# %%
+ALIGNED = "adopted pipeline, payday-aligned profile"
+fc_aligned, near_aligned, pick_ref, pick_aln, has_pd = {}, {}, {}, {}, {}
+for o in TUNING:
+    e = cut[o]
+    nz = seg_s1[o] == "near-zero / overdraft"
+    F_near, pick_aln[o] = near_forecast(e, nz, ADOPTED_GUARDS, profile=aligned_profile, return_pick=True)
+    _, pick_ref[o] = near_forecast(e, nz, ADOPTED_GUARDS, return_pick=True)
+    near_aligned[o] = F_near
+    fc_aligned[o] = adopted_pipeline(o, near=F_near)
+    has_pd[o] = cached_anchor_ids(e) >= 0
+    print(f"{fold_name(o)}: aligned profile done ({time.time() - t_start:.0f}s)")
+
+aln_rows, pick_rows = [], []
+for o in TUNING:
+    nz = seg_s1[o] == "near-zero / overdraft"
+    for name, F in (("adopted pipeline", REFERENCES["adopted pipeline"][o]), (ALIGNED, fc_aligned[o])):
+        for scope, m in (("all accounts", np.ones(N_ACC, bool)), ("near-zero accounts", nz),
+                         ("near-zero with a payday", nz & has_pd[o]), ("near-zero without a payday", nz & ~has_pd[o])):
+            aln_rows.append({"fold": fold_name(o), "system": name, "scope": scope, "accounts": int(m.sum()),
+                             **evaluate(actual[o][m], F[m], naive[o][m])})
+        aln_rows.append({"fold": fold_name(o), "system": name, "scope": "all accounts, without the largest contributor",
+                         "accounts": N_ACC - 1, **metrics_without_top(actual[o], F, naive[o])})
+    for name, pk in (("calendar-day profile", pick_ref[o]), ("payday-aligned profile", pick_aln[o])):
+        pick_rows.append({"fold": fold_name(o), "profile": name,
+                          **{opt: int(((pk == k) & nz).sum()) for k, opt in enumerate(NEAR_OPTIONS)},
+                          "of which with a payday, profile chosen": int(((pk == 0) & nz & has_pd[o]).sum())})
+aln_res = pd.DataFrame(aln_rows)
+display(aln_res.groupby(["scope", "system"], sort=False)[["accounts"] + METRICS].mean().round(2))
+print("Official MAPE by fold, all accounts:")
+display(aln_res[aln_res.scope == "all accounts"].pivot(index="fold", columns="system", values="MAPE (official)").round(1))
+print("Near-zero accounts by the option the per-account choice picked:")
+display(pd.DataFrame(pick_rows).set_index(["fold", "profile"]))
+
+aln_sums = {o: account_sums(actual[o], fc_aligned[o]) for o in TUNING}
+nz_masks = {o: seg_s1[o] == "near-zero / overdraft" for o in TUNING}
+aln_decision = pd.DataFrame([decide(ALIGNED + " (all accounts)", aln_sums, ref_sums["adopted pipeline"]),
+                             decide(ALIGNED + " (near-zero accounts)", aln_sums, ref_sums["adopted pipeline"], nz_masks)]
+                            ).set_index("candidate")
+display(aln_decision.T.round(2))
+save_result(aln_res, "03_s6_aligned_profile_pipeline", "Payday-aligned profile inside the adopted pipeline against the "
+            "adopted pipeline: all measures by tuning fold, on all accounts and on near-zero accounts with and without "
+            "a payday", index=False)
+save_result(pd.DataFrame(pick_rows), "03_s6_aligned_profile_choice", "Near-zero accounts by the option chosen per "
+            "account, with the calendar-day and the payday-aligned profile", index=False)
+save_result(aln_decision, "03_s6_aligned_profile_decision", "Rule 12 for the payday-aligned profile inside the adopted "
+            "pipeline, with and without the bootstrap interval condition")
+
+row = aln_decision.iloc[0]
+record_decision("6", "T11", "Does the payday-aligned profile improve the adopted pipeline?",
+                "calendar-day profile (+/-2 days) vs payday-aligned profile (+/-1 day from each account's payday, "
+                "calendar-day profile for accounts without one), inside the adopted pipeline",
+                "rule 12 on all accounts over the four tuning folds",
+                f"official MAPE {row['MAPE (official): difference']:+.2f} p.p. "
+                f"(CI {row['official MAPE: ci95 low']:+.2f} to {row['official MAPE: ci95 high']:+.2f}), "
+                f"median per-account {row['median per-account MAPE: difference']:+.2f} p.p., "
+                f"MAE {row['MAE (EUR): difference']:+.1f} EUR, folds won {row['folds won']}",
+                "accepted" if row["accepted (rule 12)"] else "not accepted")
+
+# %% [markdown]
+# The payday-aligned profile is the first change of this sprint that passes the decision rule. Inside the adopted
+# pipeline it lowers the official MAPE by 0.23 points (95% interval −0.37 to −0.08), the median per-account MAPE by
+# 0.75 points, the MAPE on balances of at least €100 by 0.41 points and the mean absolute error by €2, and it wins in
+# all four tuning folds. The gain is small but consistent, and it comes where it should: on the near-zero accounts with
+# a detected payday (about 94 per fold) the official MAPE falls from 111.4% to 110.2% and the median per-account MAPE
+# from 96.2% to 94.5%, while the near-zero accounts without a payday keep the calendar-day profile and do not move. The
+# per-account choice still picks the profile for about 150 of the 200 near-zero accounts, so the better profile does
+# reach the forecast. This confirms, inside the pipeline, what the calendar draft had found for the profile on its own.
+#
+# We adopt it. From here on, the pipeline that every later section starts from, the **champion**, is the adopted
+# pipeline of section 3 with the payday-aligned profile for the near-zero accounts.
+
+# %%
+def champion_pipeline(o, **pieces):
+    """The pipeline every later section starts from: the adopted pipeline with the payday-aligned profile. Any piece
+    can still be replaced (for instance `near` when a candidate changes which accounts are near zero)."""
+    pieces.setdefault("near", near_aligned[o])
+    return adopted_pipeline(o, **pieces)
+
+
+CHAMPION = "champion (adopted pipeline, payday-aligned profile)"
+champion_fc = {o: fc_aligned[o] for o in TUNING}
+champion_sums = aln_sums
 
 # %% [markdown]
 # ## 7. Better models

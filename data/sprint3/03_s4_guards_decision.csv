@@ -1,0 +1,4 @@
+system,folds won (of 4),accepted by rule 12,accepted (with the interval),MAPE (official): difference,"MAPE (official), without top account: difference",median per-account MAPE: difference,MAPE |actual|>=100: difference,MAE (EUR): difference
+"adopted, without guards",1,False,False,0.1525203561272619,0.15282600814348868,0.15880258881146858,0.11973348419656737,-0.11279983333309929
+"adopted, range guard only",3,True,False,-0.10024175888071696,-0.1004426441691777,-0.3237943959184548,-0.1535486182418957,-0.8936869999997725
+"adopted, level-shift guard only",0,False,False,0.21673446586930822,0.21716880347621625,0.40641181620368627,0.25297633440290923,0.6669781666668655

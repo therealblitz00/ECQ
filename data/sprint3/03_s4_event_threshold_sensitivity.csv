@@ -1,0 +1,16 @@
+threshold,value,level change,peak,trend,minor change,recent change
+large (units),2.0,1015,198,37,1028,73
+large (units),3.0,618,163,60,1383,37
+large (units),4.0,424,138,72,1570,23
+peak: most days,60.0,650,145,60,1387,37
+peak: most days,90.0,618,163,60,1383,37
+peak: most days,120.0,608,170,60,1379,37
+peak: return within,0.15,699,118,60,1392,37
+peak: return within,0.25,618,163,60,1383,37
+peak: return within,0.5,458,261,58,1353,37
+trend: least steps,2.0,618,163,202,1099,37
+trend: least steps,3.0,618,163,60,1383,37
+trend: least steps,4.0,618,163,31,1470,37
+trend: most days between steps,90.0,618,163,37,1485,37
+trend: most days between steps,120.0,618,163,60,1383,37
+trend: most days between steps,180.0,618,163,84,1268,37

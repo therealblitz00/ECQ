@@ -35,6 +35,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import lightgbm as lgb
+import ruptures as rpt
+from joblib import Parallel, delayed
 from statsforecast import StatsForecast
 from statsforecast.models import AutoARIMA, Naive
 from IPython.display import display
@@ -55,6 +57,7 @@ N_JOBS = -1                 # parallel workers (-1 = all cores)
 N_BOOT = 1000               # account-level bootstrap replicates
 RANDOM_STATE = 42
 READ_RESERVED = False       # the reserved final fold is read once, in section 8, and only there
+RUN_MARGIN_SENSITIVITY = False  # section 4.1: repeat the penalty calibration with breakpoints on every day (20-60 min)
 
 PROJECT_ROOT = next(d for d in [Path.cwd(), *Path.cwd().parents] if (d / "requirements.txt").exists())
 RESULTS_DIR = PROJECT_ROOT / "data" / "sprint3"
@@ -329,14 +332,18 @@ def segments_v2(T):
 _profile_cache = {}
 
 
-def profile_parts(end, M=365, tol=2):
+def profile_parts(end, M=365, tol=2, start=None):
     """For the HORIZON days after column `end`: calendar-profile level and the share of past same-day balances that have
-    the same sign as it. Uses columns before `end` only (notebook 02, section 8)."""
-    key = (end, M, tol)
+    the same sign as it. Uses columns before `end` only (notebook 02, section 8). When `start` is given, each account
+    only uses its balances from column start[i] on, kept between MIN_REGIME_DAYS and M days before `end` (section 4.4)."""
+    key = (end, M, tol, None if start is None else hash(start.tobytes()))
     if key not in _profile_cache:
         hist = np.arange(max(0, end - M), end)
         hd = dom[hist]
         T = B[:, :end]
+        if start is not None:
+            first = np.clip(start, end - M, end - MIN_REGIME_DAYS)
+            T = np.where(np.arange(end)[None, :] >= first[:, None], T, np.nan)
         P = np.full((N_ACC, HORIZON), np.nan)
         C = np.full_like(P, np.nan)
         for h in range(HORIZON):
@@ -499,12 +506,16 @@ def volatile_forecast(e, m):
     return zero_small(gbm_forecast(e, m, m), B[:, :e], c_best)
 
 
-def arima_forecast(e, mask):
-    """AutoARIMA without season, fitted per account (accounts in mask) on the FIT_DAYS days before column e."""
+def arima_forecast(e, mask, start=None):
+    """AutoARIMA without season, fitted per account (accounts in mask) on the FIT_DAYS days before column e, or, when
+    `start` is given, from column start[i] of each account onwards (section 4.4)."""
     out = np.full((N_ACC, HORIZON), np.nan)
     ids = np.where(mask)[0]
     if len(ids) > 0:
         W = pd.DataFrame(B[ids, e - FIT_DAYS:e]).ffill(axis=1).to_numpy()
+        if start is not None:
+            cols = np.arange(e - FIT_DAYS, e)
+            W = np.where(cols[None, :] >= start[ids][:, None], W, np.nan)
         long = pd.DataFrame({"unique_id": np.repeat(ids, FIT_DAYS), "ds": np.tile(bal.columns[e - FIT_DAYS:e], len(ids)),
                              "y": W.ravel()}).dropna()
         sf = StatsForecast(models=[AutoARIMA(season_length=1, alias="arima_ns")], freq="D", n_jobs=N_JOBS,
@@ -598,8 +609,2327 @@ save_result(offset_table, "03_s3_offset_sensitivity", "Official MAPE of the refe
 # ## 4. Level changes and drains
 #
 # *When did each account change level, what kind of change was it, and should the forecast treat those accounts
-# differently?* (T1 to T4; drafts `03_change_points.py`, `03_drain_types.py`, `03_anomaly_segments.py`,
-# `03_regime_levels.py`.)
+# differently?*
+#
+# Half the accounts changed level in the last two months of the data (Sprint 1), and Sprint 2 handled this with
+# hand-made rules: a 20% flag that sends a stable account to the near-zero group, and two guards on the near-zero
+# forecast. In this section we find when each account changed level with a recognised method (4.1), describe what kind
+# of change it was (4.2), group the accounts by what happened to them and ask whether that grouping forecasts better
+# than the rules of Sprint 2 (4.3), and ask whether the models should learn only from the current level (4.4). The work
+# comes from the drafts `03_change_points.py`, `03_drain_types.py`, `03_anomaly_segments.py` and `03_regime_levels.py`.
+
+# %% [markdown]
+# ### 4.1 When did each account change level? (T1)
+#
+# We start from the detector of Sprint 1 and replace it with a change-point method whose one setting, the penalty,
+# is chosen with shifts of known size added to real accounts before the first cut.
+
+# %% [markdown]
+# #### Missing values
+#
+# The missing values are not gaps: they belong to accounts that open after 1 January 2020 (4 of 50 in the small
+# dataset, 25 of 500 in the medium one), and no account has a missing day after its first balance. We therefore work
+# with each account from its first balance onwards and do not fill anything. This matters because `ruptures` does not
+# accept missing values.
+
+# %%
+first_day = bal.apply(lambda s: s.first_valid_index(), axis=1)
+inner_gaps = sum(int(bal.loc[a, first_day[a]:].isna().sum()) for a in bal.index)
+print(f"Accounts opening after {bal.columns[0].date()}: {(first_day > bal.columns[0]).sum()}")
+print(f"Missing days after an account's first balance: {inner_gaps}")
+
+# %% [markdown]
+# #### The detector we already have
+#
+# Sprint 1 (D7) flags a level change on a day when the median of the 30 days after it differs from the median of the
+# 30 days before by more than half the account's typical balance and by more than €100, keeping the strongest changes
+# at least 30 days apart. Comparing a window before and a window after each day is also how Maddanu, Proietti and
+# Crupi (2025) tell a level shift from a one-day spike in bank balances, so the idea is sound. What has no basis is the
+# threshold, chosen by hand, and the detector looks at one day at a time instead of splitting the whole series into
+# regimes. We keep it, unchanged, as the reference that the new method has to match or beat.
+
+# %%
+CP_WINDOW = 30
+
+
+def level_change_points(s, w=CP_WINDOW):
+    """Sprint 1 detector (notebook 01, D7), unchanged: dates where the level changes."""
+    x = s.dropna()
+    v = x.to_numpy()
+    n = len(v)
+    if n < 3 * w:
+        return []
+    before = pd.Series(v).rolling(w).median().to_numpy()                 # median of v[t-w+1 .. t]
+    after = pd.Series(v[::-1]).rolling(w).median().to_numpy()[::-1]      # median of v[t .. t+w-1]
+    shift = np.full(n, np.nan)
+    shift[w - 1:n - w] = after[w:n - w + 1] - before[w - 1:n - w]
+    threshold = max(0.5 * np.median(np.abs(v)), 100.0)
+    candidates = np.flatnonzero(np.abs(np.nan_to_num(shift)) > threshold)
+    points = []
+    for t in candidates[np.argsort(-np.abs(shift[candidates]))]:            # strongest first, at least w apart
+        if all(abs(t - p) >= w for p in points):
+            points.append(t)
+    return sorted(x.index[p + 1] for p in points)
+
+
+d7 = {a: level_change_points(bal.loc[a]) for a in bal.index}
+d7_counts = pd.Series({a: len(v) for a, v in d7.items()}, name="change_points")
+print("Change points per account over the full history (D7):")
+print(d7_counts.describe().round(1).to_string())
+
+# %% [markdown]
+# We look at a fixed sample of accounts throughout this part, so that every figure shows the same series: the
+# account with most D7 change points, the one with none and the largest balance, and three accounts drawn at random.
+
+# %%
+rng = np.random.default_rng(RANDOM_STATE)
+typical = bal.abs().median(axis=1)
+sample_ids = [d7_counts.idxmax(), typical[d7_counts == 0].idxmax() if (d7_counts == 0).any() else typical.idxmax()]
+rest = [a for a in bal.index if a not in sample_ids]
+sample_ids = [int(a) for a in sample_ids + list(rng.choice(rest, size=3, replace=False))]
+print("Sample accounts:", sample_ids)
+
+
+def plot_change_points(ids, points, title):
+    fig, axes = plt.subplots(len(ids), 1, figsize=(13, 2.4 * len(ids)), sharex=True)
+    for ax, a in zip(np.atleast_1d(axes), ids):
+        ax.plot(bal.columns, bal.loc[a], lw=0.8)
+        for p in points[a]:
+            ax.axvline(p, color="red", lw=0.9, ls="--")
+        ax.set_title(f"Account {a} · {len(points[a])} change points", fontsize=10, loc="left")
+    fig.suptitle(title, y=1.0)
+    plt.tight_layout()
+    plt.show()
+
+
+plot_change_points(sample_ids, d7, "Sprint 1 detector (D7): change points over the full history")
+
+# %% [markdown]
+# The figure shows that D7 fails in both directions. In accounts that live near zero (29, 34 and 39 in the small
+# sample) it flags a change almost every month: the balance rises on payday and drains to zero before the next one,
+# and because the typical balance is near zero the threshold falls to its €100 floor, which any salary exceeds. These
+# are the monthly cycle, not changes of level. In large accounts it misses clear shifts: account 5 jumps by about
+# €5 000 in June 2020 and by about €4 000 in July 2021, but its threshold, half its typical balance, is about €5 000,
+# so D7 finds nothing. It does catch the obvious jump of account 34 at the end of 2022, together with a one-month peak a
+# year earlier that returns to the old level and is not a change of regime.
+#
+# Two things follow. The monthly cycle has to be taken out before looking for changes, and the size of a change has to
+# be judged against how much the account normally moves, not against its typical balance.
+
+# %% [markdown]
+# #### Taking the calendar cycle out
+#
+# We follow the two-step approach of Maddanu, Proietti and Crupi (2025) for daily bank balances: first remove the
+# regular part of each series with a robust fit, then look for anomalies in what is left. They fit a quadratic trend
+# with one weekly and one monthly harmonic by least trimmed squares. We change two things, both for reasons found in
+# our own data:
+#
+# - Monthly harmonics follow the calendar month, not a fixed 30-day period. In Sprint 1 (§9) a fixed period drifted
+#   against real months and made STL unusable; here the phase is the position of the day inside its own month, so
+#   payday falls at the same phase every month. We use three monthly harmonics, because the payday cycle is a
+#   saw-tooth (a sharp rise and a slow fall), and one weekly harmonic.
+# - The level is a rolling median, not a quadratic trend. Our accounts jump between levels, and a smooth trend would
+#   bend through the jumps. A centred 91-day median follows each regime and ignores single paydays; we fit the cycle to
+#   the balance minus this level, with Huber weights so that large one-off movements do not shape the cycle.
+#
+# The series we search for changes is the balance minus the fitted cycle. The level stays in it; only the calendar
+# pattern is removed.
+#
+# To judge whether a change is large we also need to know how much each account normally moves. We measure it as the
+# spread of the balance around a centred one-year median. A first version used the 91-day median here too, and on the
+# medium dataset it failed on savings accounts: they barely move from day to day and grow a little every month, so
+# their spread around a three-month median is almost zero and every monthly deposit looked like a large change (one
+# account was cut 32 times in three years). We now take the larger of two measures: the spread of the balance around
+# a centred one-year median, and the typical change of the monthly median from one month to the next. With either,
+# slow steady growth counts as normal movement, while a jump that changes the level for months still stands out.
+#
+# One limitation remains by construction: the method looks for steps between flat stretches, so an account that grows
+# steadily for a long time is still split into a few pieces. Those changes are small and all in the same direction,
+# and the next tasks should read them as a trend rather than as separate events.
+
+# %%
+K_MONTH = 3                 # harmonics of the calendar month (the payday saw-tooth)
+K_WEEK = 1                  # harmonics of the week
+LEVEL_WINDOW = 91           # days of the centred rolling median that stands for the level when fitting the cycle
+NOISE_WINDOW = 365          # days of the centred rolling median against which normal movement is measured
+HUBER_C = 1.345             # Huber tuning constant (95% efficiency under normal errors)
+
+
+def calendar_design(dates):
+    """Harmonics of the day inside its own calendar month and of the day of the week."""
+    month_phase = 2 * np.pi * (dates.day.to_numpy() - 1) / dates.days_in_month.to_numpy()
+    week_phase = 2 * np.pi * dates.dayofweek.to_numpy() / 7
+    cols = [np.ones(len(dates))]
+    for k in range(1, K_MONTH + 1):
+        cols += [np.cos(k * month_phase), np.sin(k * month_phase)]
+    for k in range(1, K_WEEK + 1):
+        cols += [np.cos(k * week_phase), np.sin(k * week_phase)]
+    return np.column_stack(cols)
+
+
+def robust_scale(r):
+    """Normal-consistent median absolute deviation, with a floor so that a flat account does not give zero."""
+    return max(1.4826 * np.median(np.abs(r - np.median(r))), 1.0)
+
+
+def huber_fit(X, y, c=HUBER_C, iters=50):
+    """Linear fit with Huber weights by iteratively reweighted least squares."""
+    beta = np.linalg.lstsq(X, y, rcond=None)[0]
+    for _ in range(iters):
+        r = y - X @ beta
+        s = robust_scale(r)
+        w = np.minimum(1.0, c * s / np.maximum(np.abs(r), 1e-12))
+        sw = np.sqrt(w)
+        new = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)[0]
+        if np.allclose(new, beta, rtol=1e-6, atol=1e-6):
+            break
+        beta = new
+    return beta
+
+
+def rolling_level(x, window):
+    return x.rolling(window, center=True, min_periods=min(window, len(x)) // 3).median()
+
+
+def remove_cycle(x):
+    """Balance minus its fitted calendar cycle."""
+    X = calendar_design(x.index)
+    beta = huber_fit(X, (x - rolling_level(x, LEVEL_WINDOW)).to_numpy())
+    cycle = X[:, 1:] @ beta[1:]                      # the calendar pattern only, without the intercept
+    return x - cycle, cycle
+
+
+def prepared_signal(x, remove=True):
+    """The series searched for changes (with or without the cycle) and the size of the account's normal movement."""
+    signal = remove_cycle(x)[0] if remove else x
+    daily = robust_scale((signal - rolling_level(signal, NOISE_WINDOW)).to_numpy())
+    monthly = 1.4826 * np.median(np.abs(signal.resample("MS").median().diff().dropna()))
+    return signal, max(daily, monthly)
+
+
+x = bal.loc[sample_ids[0]].dropna()
+adjusted, cycle = remove_cycle(x)
+fig, ax = plt.subplots(figsize=(13, 3.2))
+ax.plot(x.index, x, lw=0.7, label="balance")
+ax.plot(x.index, adjusted, lw=0.9, label="balance without the calendar cycle")
+ax.set_title(f"Account {sample_ids[0]}: the calendar cycle removed", loc="left", fontsize=10)
+ax.legend(loc="upper right")
+plt.tight_layout()
+plt.show()
+
+# %% [markdown]
+# #### Change points with `ruptures`
+#
+# `ruptures` (Truong, Oudre and Vayatis, 2020) splits a series into segments by minimising the total cost of the
+# segments plus a penalty for each new segment. We use:
+#
+# - PELT, which finds the exact best split for a given penalty and is fast enough for thousands of accounts.
+# - The `l1` cost, the sum of absolute deviations from each segment's median. A single large payment moves a median
+#   much less than a mean, so one-day spikes do not create segments by themselves.
+# - A minimum segment of 30 days, the same window as D7: a regime shorter than our forecast horizon does not matter
+#   for the forecast, and it keeps paydays from opening segments.
+# - Breakpoints on a 5-day grid (`jump = 5`), which makes the search about 25 times faster for a loss of a few days
+#   of precision on the date, small against the 30-day minimum segment.
+# - A penalty proportional to log(n), as in the BIC, on the series divided by the account's normal movement, so
+#   that one value works for accounts of any size. The factor below is provisional; the calibration that follows chooses it from the data.
+#
+# We run it on the raw balance and on the balance without the calendar cycle, to see what removing the cycle changes.
+
+# %%
+MIN_SIZE = 30               # shortest regime (days)
+JUMP = 5                    # breakpoints are searched on a 5-day grid
+PEN_FACTOR = 3.0            # provisional; chosen by the calibration below
+
+
+def change_points_grid(x, remove, pens, jump=JUMP):
+    """Change points of one series for every penalty factor in `pens` (the fit is shared)."""
+    x = x.dropna()
+    if len(x) < 3 * MIN_SIZE:
+        return {p: [] for p in pens}
+    signal, noise = prepared_signal(x, remove)
+    z = (signal.to_numpy() / noise).reshape(-1, 1)
+    algo = rpt.Pelt(model="l1", min_size=MIN_SIZE, jump=jump).fit(z)
+    return {p: [x.index[b] for b in algo.predict(pen=p * np.log(len(z)))[:-1]] for p in pens}
+
+
+def ruptures_change_points(x, remove=True, pen_factor=PEN_FACTOR):
+    """Dates where a new regime starts (the last breakpoint returned by ruptures is the end of the series)."""
+    return change_points_grid(x, remove, [pen_factor])[pen_factor]
+
+
+cp_raw = {a: ruptures_change_points(bal.loc[a], remove=False) for a in sample_ids}
+cp_adj = {a: ruptures_change_points(bal.loc[a], remove=True) for a in sample_ids}
+comparison = pd.DataFrame({
+    "D7": {a: len(d7[a]) for a in sample_ids},
+    "ruptures, raw balance": {a: len(v) for a, v in cp_raw.items()},
+    "ruptures, without the cycle": {a: len(v) for a, v in cp_adj.items()},
+})
+comparison.index.name = "account"
+print(comparison.to_string())
+
+# %%
+plot_change_points(sample_ids, cp_raw, "ruptures (PELT, l1) on the raw balance, provisional penalty")
+plot_change_points(sample_ids, cp_adj, "ruptures (PELT, l1) on the balance without the calendar cycle, provisional penalty")
+
+# %% [markdown]
+# #### Choosing the penalty with artificial shifts
+#
+# The penalty decides how large a change must be before it counts, and we do not want to set it by eye. We have no
+# list of true change points, so we create some: we add a permanent shift of known size and date to real accounts and
+# check how many of them the method finds. Desai, Kosse and Sharples (2024) test their payment-monitoring models in
+# the same way, with transactions they altered on purpose, and Maddanu, Proietti and Crupi (2025) measure their
+# level-shift detection on simulated shifts of one to one and a half times the noise of each series.
+#
+# - Only data up to the first cut (31 December 2021), so that the choice cannot be influenced by the windows we
+#   use to judge the forecasts.
+# - One shift per account and size, at a random date at least 60 days from either end, up or down at random. Its
+#   size is 1, 2 or 3 times the account's normal movement, so that the test means the same thing for small and large
+#   accounts.
+# - A shift counts as found if the method places a change point within 15 days of it (three steps of the 5-day
+#   grid).
+# - The price of a low penalty is a method that sees changes everywhere. We measure it as the number of change
+#   points per year that the method finds in the same accounts without any artificial shift.
+#
+# Accounts with less than 180 days of history before the cut, or that barely move (normal movement at its €1 floor),
+# are left out: there is nothing to detect in them.
+
+# %%
+PEN_GRID = [1, 2, 3, 5, 8, 12, 18]     # penalty factors tried (times log n)
+SHIFT_SIZES = [1, 2, 3]                # artificial shifts, in units of the account's normal movement
+HIT_TOL = 15                           # days between the artificial shift and a change point for it to count
+MIN_HISTORY = 180                      # days of history needed before the cut
+CALIB_ACCOUNTS = 200                   # accounts used for the calibration (all of them if there are fewer)
+
+
+def calibrate_account(acc, seed):
+    x = bal.loc[acc, :origins[0]].dropna()
+    if len(x) < MIN_HISTORY or prepared_signal(x, True)[1] <= 1.0:
+        return []
+    r = np.random.default_rng(seed)
+    years = len(x) / 365.25
+    rows = []
+    for remove in (False, True):
+        base = change_points_grid(x, remove, PEN_GRID)
+        for p in PEN_GRID:
+            rows.append({"account": acc, "cycle removed": remove, "pen_factor": p, "shift": 0,
+                         "found": np.nan, "change points per year": len(base[p]) / years})
+    for size in SHIFT_SIZES:
+        tau = int(r.integers(60, len(x) - 60))
+        sign = r.choice([-1, 1])
+        for remove in (False, True):
+            shifted = x.copy()
+            shifted.iloc[tau:] += sign * size * prepared_signal(x, remove)[1]
+            found = change_points_grid(shifted, remove, PEN_GRID)
+            for p in PEN_GRID:
+                hit = any(abs((d - x.index[tau]).days) <= HIT_TOL for d in found[p])
+                rows.append({"account": acc, "cycle removed": remove, "pen_factor": p, "shift": size,
+                             "found": float(hit), "change points per year": np.nan})
+    return rows
+
+
+calib_ids = list(bal.index)
+if len(calib_ids) > CALIB_ACCOUNTS:
+    calib_ids = list(np.random.default_rng(RANDOM_STATE).choice(calib_ids, size=CALIB_ACCOUNTS, replace=False))
+seeds = np.random.default_rng(RANDOM_STATE + 1).integers(0, 2**31, size=len(calib_ids))
+results = Parallel(n_jobs=N_JOBS)(delayed(calibrate_account)(a, s) for a, s in zip(calib_ids, seeds))
+calib = pd.DataFrame([row for rows in results for row in rows])
+print(f"Accounts used in the calibration: {calib.account.nunique()} of {len(calib_ids)}")
+
+recall = (calib[calib["shift"] > 0]
+          .pivot_table(index="pen_factor", columns=["cycle removed", "shift"], values="found", aggfunc="mean"))
+busy = (calib[calib["shift"] == 0]
+        .pivot_table(index="pen_factor", columns="cycle removed", values="change points per year", aggfunc="mean"))
+version = {False: "raw", True: "no cycle"}
+calib_table = pd.concat(
+    [recall.set_axis([f"found {s}x ({version[r]})" for r, s in recall.columns], axis=1),
+     busy.set_axis([f"per year ({version[r]})" for r in busy.columns], axis=1)], axis=1).round(2)
+print(calib_table.to_string())
+save_result(calib_table, "03_s4_change_point_penalty_calibration",
+            "Share of artificial shifts found and change points per year, by penalty factor and version")
+
+# %% [markdown]
+# Two choices are left, and we make both with this table only.
+#
+# - Version. We compare the two versions at the same number of change points per year (interpolating between the
+#   penalties tried) and keep the one that finds more of the 3-unit shifts on average. Comparing at the same penalty
+#   would favour the busier version.
+# - Penalty. Lowering the penalty always finds more shifts and always flags more changes. We start from the
+#   highest penalty and keep lowering it while each extra change point per year still buys at least half of the best
+#   gain seen along the way; the penalty where the gain first falls below that half is the elbow of the curve, and we
+#   stop there. Below it, every extra change found comes with many more changes that are not there.
+#
+# We use the 3-unit shifts because they are the ones large enough to matter for a 30-day level: a shift of one unit is
+# within the account's normal movement.
+
+# %%
+def mean_recall_at_same_busyness(remove, grid=np.linspace(1.5, 4.0, 11)):
+    b, r = busy[remove].to_numpy(), recall[(remove, 3)].to_numpy()
+    order = np.argsort(b)
+    return float(np.mean(np.interp(grid, b[order], r[order])))
+
+
+def elbow_penalty(found, per_year):
+    """Lower the penalty while each extra change point per year buys at least half of the best gain so far."""
+    pens_desc = sorted(found.index, reverse=True)
+    gains, chosen, best_gain = [], pens_desc[0], 0.0
+    for hi, lo in zip(pens_desc[:-1], pens_desc[1:]):
+        d_busy = per_year[lo] - per_year[hi]
+        gains.append((hi, lo, (found[lo] - found[hi]) / d_busy if d_busy > 0 else 0.0))
+    for hi, lo, g in gains:
+        best_gain = max(best_gain, g)
+        if g < 0.5 * best_gain:
+            break
+        chosen = lo
+    return chosen, gains
+
+
+CYCLE_REMOVED = max((False, True), key=mean_recall_at_same_busyness)
+PEN_CHOSEN, gains = elbow_penalty(recall[(CYCLE_REMOVED, 3)], busy[CYCLE_REMOVED])
+gain_table = pd.DataFrame(gains, columns=["from penalty", "to penalty", "shifts found per extra change per year"])
+print(gain_table.round(3).to_string(index=False))
+print(f"Version: {version[CYCLE_REMOVED]} · penalty factor {PEN_CHOSEN} · "
+      f"{recall.loc[PEN_CHOSEN, (CYCLE_REMOVED, 3)]:.0%} of 3-unit shifts found · "
+      f"{busy.loc[PEN_CHOSEN, CYCLE_REMOVED]:.1f} change points per year")
+save_result(gain_table.round(4), "03_s4_change_point_penalty_elbow",
+            "Gain in shifts found per extra change point per year, between successive penalties")
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.5))
+ax = axes[0]
+for remove, name in ((False, "raw balance"), (True, "without the calendar cycle")):
+    ax.plot(busy[remove], recall[(remove, 3)], marker="o", label=name)
+    for p in PEN_GRID:
+        ax.annotate(str(p), (busy.loc[p, remove], recall.loc[p, (remove, 3)]), fontsize=8,
+                    textcoords="offset points", xytext=(4, 4))
+ax.scatter([busy.loc[PEN_CHOSEN, CYCLE_REMOVED]], [recall.loc[PEN_CHOSEN, (CYCLE_REMOVED, 3)]], s=180,
+           facecolors="none", edgecolors="red", label="chosen")
+ax.set(xlabel="change points per year without artificial shifts", ylabel="share of 3-unit shifts found",
+       title="Penalty trade-off (labels: penalty factor)")
+ax.legend()
+
+# The elbow rule, step by step: the gain of each step down in the penalty against half of the best gain so far
+ax = axes[1]
+step_gain = np.array([gn for _, _, gn in gains])
+half_best = 0.5 * np.maximum.accumulate(step_gain)
+kept = [lo >= PEN_CHOSEN for _, lo, _ in gains]
+ax.bar([f"{hi} to {lo}" for hi, lo, _ in gains], step_gain, color=["tab:blue" if k else "lightgray" for k in kept])
+ax.step(np.arange(len(step_gain)), half_best, where="mid", color="red", ls="--", label="half of the best gain so far")
+ax.set(xlabel="lowering the penalty factor", ylabel="3-unit shifts found per extra change point per year",
+       title=f"Gain of each step (elbow rule: stop at {PEN_CHOSEN})")
+ax.legend()
+plt.tight_layout()
+save_figure(fig, "03_s4_change_point_penalty_elbow")
+plt.show()
+
+# %% [markdown]
+# #### How much does the 15-day margin matter?
+#
+# Counting a shift as found when a change point falls within 15 days of it is generous, and the margin is our choice.
+# It cannot be a single day, for two reasons: on the 5-day grid the method can only place a change on every fifth day,
+# so with a one-day margin the result would depend on where the shift happens to fall on the grid; and in real
+# balances a salary or a large payment next to the shift moves the best split by a few days. To see how much the
+# margin drives the result, we repeat the test with breakpoints searched on every day (`jump = 1`), on the same
+# accounts and the same artificial shifts, record how far the nearest change point is from each shift, and count
+# shifts as found with margins of 2, 5, 10 and 15 days. For each margin we apply the same elbow rule. This uses the
+# version chosen above only, because searching every day is several times slower.
+
+# %%
+SENS_JUMP = 1
+SENS_MARGINS = [2, 5, 10, 15]
+
+
+def sensitivity_account(acc, seed):
+    """Same accounts and shifts as the calibration, breakpoints on every day, distance to the nearest change point."""
+    x = bal.loc[acc, :origins[0]].dropna()
+    if len(x) < MIN_HISTORY or prepared_signal(x, True)[1] <= 1.0:
+        return []
+    r = np.random.default_rng(seed)
+    years = len(x) / 365.25
+    base = change_points_grid(x, CYCLE_REMOVED, PEN_GRID, jump=SENS_JUMP)
+    rows = [{"account": acc, "pen_factor": p, "shift": 0, "distance": np.nan,
+             "change points per year": len(base[p]) / years} for p in PEN_GRID]
+    for size in SHIFT_SIZES:
+        tau = int(r.integers(60, len(x) - 60))
+        sign = r.choice([-1, 1])
+        shifted = x.copy()
+        shifted.iloc[tau:] += sign * size * prepared_signal(x, CYCLE_REMOVED)[1]
+        found = change_points_grid(shifted, CYCLE_REMOVED, PEN_GRID, jump=SENS_JUMP)
+        for p in PEN_GRID:
+            dist = min([abs((d - x.index[tau]).days) for d in found[p]], default=np.inf)
+            rows.append({"account": acc, "pen_factor": p, "shift": size, "distance": dist,
+                         "change points per year": np.nan})
+    return rows
+
+
+if RUN_MARGIN_SENSITIVITY:
+    sens_rows = Parallel(n_jobs=N_JOBS)(delayed(sensitivity_account)(a, s) for a, s in zip(calib_ids, seeds))
+    sens = pd.DataFrame([r for rows in sens_rows for r in rows])
+    sens_busy = sens[sens["shift"] == 0].groupby("pen_factor")["change points per year"].mean()
+    shifts3 = sens[sens["shift"] == 3]
+
+    margin_rows = []
+    for m in SENS_MARGINS:
+        found_m = shifts3.assign(found=shifts3.distance <= m).groupby("pen_factor").found.mean()
+        pen_m, _ = elbow_penalty(found_m, sens_busy)
+        margin_rows.append({"margin (days)": m, "chosen penalty factor": pen_m,
+                            "3-unit shifts found at the chosen penalty": round(found_m[pen_m], 2),
+                            "change points per year at the chosen penalty": round(sens_busy[pen_m], 2),
+                            f"3-unit shifts found at factor {PEN_CHOSEN}": round(found_m[PEN_CHOSEN], 2)})
+    margin_table = pd.DataFrame(margin_rows)
+    print(f"Breakpoints on every day, version: {version[CYCLE_REMOVED]}")
+    print(margin_table.to_string(index=False))
+    save_result(margin_table, "03_s4_change_point_margin_sensitivity", "Breakpoints on every day: chosen penalty and share "
+                "of 3-unit shifts found for margins of 2, 5, 10 and 15 days", index=False)
+
+    hit = shifts3[(shifts3.pen_factor == PEN_CHOSEN) & np.isfinite(shifts3.distance) & (shifts3.distance <= 30)]
+    print(f"At factor {PEN_CHOSEN}, distance between the true date and the change point found (within 30 days): "
+          f"median {hit.distance.median():.0f} days, 75th percentile {hit.distance.quantile(0.75):.0f}, "
+          f"90th percentile {hit.distance.quantile(0.9):.0f}")
+
+    fig, ax = plt.subplots(figsize=(8, 3.5))
+    ax.hist(hit.distance, bins=np.arange(0, 32, 1))
+    ax.set(xlabel="days between the artificial shift and the change point found", ylabel="shifts",
+           title=f"How precisely the date is found (3-unit shifts, factor {PEN_CHOSEN}, breakpoints on every day)")
+    plt.tight_layout()
+    plt.show()
+else:
+    print("Skipped (RUN_MARGIN_SENSITIVITY = False).")
+
+# %% [markdown]
+# This check is slow, so it runs only when `RUN_MARGIN_SENSITIVITY` is set to True; the numbers below come from the
+# run on the medium dataset. On the medium dataset the margin does not drive the choice: with breakpoints on every day, the elbow rule picks the
+# same penalty factor (5) for margins of 2, 5, 10 and 15 days, with 1.8 change points per year. What the margin changes
+# is only how many shifts count as found: 74% within 2 days, 79% within 5, 84% within 10 and 88% within 15. The date is
+# usually exact: for the shifts found within 30 days, half are placed on the very day and three quarters within one
+# day; the remaining tenth are 12 days or more away, mostly where a payday or a large payment sits next to the shift.
+# We keep the 5-day grid for the change points at every cut, because searching every day is several times slower and
+# would not scale to the large dataset; the next tasks should read each date as accurate to within a few days.
+
+# %%
+cp_chosen = {a: ruptures_change_points(bal.loc[a], remove=CYCLE_REMOVED, pen_factor=PEN_CHOSEN) for a in sample_ids}
+comparison["ruptures, chosen"] = pd.Series({a: len(v) for a, v in cp_chosen.items()})
+print(comparison.to_string())
+plot_change_points(sample_ids, cp_chosen, f"ruptures with the chosen setting ({version[CYCLE_REMOVED]}, "
+                                          f"penalty factor {PEN_CHOSEN})")
+
+# %% [markdown]
+# #### Do change points help to forecast the level?
+#
+# A natural use of change points is to forecast with the median of the balance since the last change. Before the next
+# tasks build on them, we check whether this beats simpler windows. At two inner cuts before 31 December 2021 (60 and
+# 30 days before it) we forecast the next 30 days of the calibration accounts with the median since the last change
+# point (at most one year back) and with the median of the last 30, 90 and 365 days, scored with the official MAPE and
+# the median per-account MAPE.
+#
+# A first version of this analysis used this comparison to choose the penalty. On the medium dataset it chose the
+# lowest penalty tried and cut savings accounts almost every month: the forecast rewards a short window, and the
+# lowest penalty is simply the way to get one. That is why the calibration chooses the penalty from the artificial shifts
+# alone, and why this comparison only answers the question in its title.
+
+# %%
+INNER_CUTS = [origins[0] - pd.Timedelta(days=60), origins[0] - pd.Timedelta(days=30)]
+LOOKBACK = 365                         # the level never uses more than one year of history
+
+
+def regime_level(x, points):
+    """Median of the balance since the last change point, at most LOOKBACK days back."""
+    start = max([x.index[0], x.index[-1] - pd.Timedelta(days=LOOKBACK - 1)] + [p for p in points if p <= x.index[-1]])
+    return float(x.loc[start:].median())
+
+
+def level_forecast_account(acc):
+    rows = []
+    for cut_day in INNER_CUTS:
+        x = bal.loc[acc, :cut_day].dropna()
+        future = bal.loc[acc, cut_day + pd.Timedelta(days=1):cut_day + pd.Timedelta(days=HORIZON)].to_numpy()
+        if len(x) < MIN_HISTORY or np.isnan(future).any():
+            continue
+        found = ruptures_change_points(x, remove=CYCLE_REMOVED, pen_factor=PEN_CHOSEN)
+        forecasts = {"median since the last change point": regime_level(x, found)}
+        for w in (30, 90, 365):
+            forecasts[f"median of the last {w} days"] = float(x.tail(w).median())
+        for name, f in forecasts.items():
+            rows.append({"account": acc, "cut": cut_day, "forecast type": name, "actual": future, "forecast": f})
+    return rows
+
+
+level_rows = Parallel(n_jobs=N_JOBS)(delayed(level_forecast_account)(a) for a in calib_ids)
+level_rows = pd.DataFrame([r for rows in level_rows for r in rows])
+
+
+def official_mape(group):
+    a = np.concatenate(group.actual.to_list())
+    f = np.repeat(group.forecast.to_numpy(), HORIZON)
+    return 100 * np.mean(np.abs(a - f) / (np.abs(a) + 1.0))
+
+
+def median_account_mape(group):
+    per = [100 * np.mean(np.abs(r.actual - r.forecast) / (np.abs(r.actual) + 1.0)) for r in group.itertuples()]
+    return float(np.median(per))
+
+
+level_scores = pd.DataFrame({
+    "MAPE (official)": level_rows.groupby("forecast type").apply(official_mape),
+    "median per-account MAPE": level_rows.groupby("forecast type").apply(median_account_mape),
+}).sort_values("MAPE (official)")
+print(level_scores.round(1).to_string())
+save_result(level_scores.round(2), "03_s4_level_forecast_since_change_point",
+            "Official and median per-account MAPE at two inner cuts: median since the last change point vs fixed windows")
+
+# %% [markdown]
+# On the medium dataset the median since the last change point (official MAPE 217.6%, median per-account MAPE 82.3%)
+# beats the medians of the last 90 days (242.1%, 85.6%) and of the last year (272.9%, 93.4%), but not the median of the
+# last 30 days (197.9%, 78.0%). As a forecast of the level, change points add nothing to a short window: the most recent
+# month already carries the current level. Their use is elsewhere: they say when an account moved to a new level, by
+# how much and in which direction, which is what the drain analysis, the anomaly segmentation and the regime levels
+# need. The median of the last 30 days is also a simple reference worth keeping for the final pipeline.
+
+# %% [markdown]
+# #### Change points at every cut
+#
+# This is the result the rest of the notebook uses. For every account and every cut we search the history before the
+# cut only, and record each change point with the median balance of the 30 days before and after it, the size of the
+# change in euros, its direction, and its size in units of the account's normal movement, which decides below whether
+# a change is large. A change found close to the cut has fewer than 30 days after it inside the history; its "after"
+# median uses the days available. The reserved cut is included: it only uses the history before it.
+
+# %%
+def change_point_rows(acc):
+    """Every change point of one account at every cut, found with the history before the cut only."""
+    rows = []
+    for cut_day in origins:
+        x = bal.loc[acc, :cut_day].dropna()
+        if len(x) < 3 * MIN_SIZE:
+            continue
+        noise = prepared_signal(x, CYCLE_REMOVED)[1]
+        for d in ruptures_change_points(x, remove=CYCLE_REMOVED, pen_factor=PEN_CHOSEN):
+            before = float(x.loc[:d - pd.Timedelta(days=1)].tail(MIN_SIZE).median())
+            after = float(x.loc[d:].head(MIN_SIZE).median())
+            rows.append({"account": acc, "cut": cut_day, "change_point": d, "median_before": before,
+                         "median_after": after, "change_eur": after - before,
+                         "direction": "up" if after > before else "down", "normal_movement": noise})
+    return rows
+
+
+cp_rows = Parallel(n_jobs=N_JOBS)(delayed(change_point_rows)(a) for a in bal.index)
+cps = pd.DataFrame([r for rows in cp_rows for r in rows])
+cps["units"] = cps.change_eur.abs() / cps.normal_movement
+save_result(cps.round(2), "03_s4_change_points_per_account", "Per account and cut: every change point found with the "
+            "history before the cut, with the median before and after, the change in euros and in units of normal "
+            "movement, and its direction", index=False)
+
+last_cps = cps[cps.cut == origins[-1]]
+per_account = last_cps.groupby("account").size().reindex(bal.index).fillna(0)
+cp_summary = pd.Series({
+    "accounts with at least one change": int((per_account > 0).sum()),
+    "median change points per account": float(per_account.median()),
+    "share of changes that go down": round(float((last_cps.direction == "down").mean()), 2),
+    "median size of a change (EUR)": round(float(last_cps.change_eur.abs().median()), 0),
+}, name=f"last cut ({origins[-1].date()})")
+display(cp_summary)
+save_result(cp_summary, "03_s4_change_points_summary", "At the last cut: how many accounts change, how often, in "
+            "which direction and by how much")
+
+fig, ax = plt.subplots(figsize=(8, 3.5))
+ax.hist(per_account, bins=np.arange(per_account.max() + 2) - 0.5)
+ax.set(xlabel="change points per account (history up to the last cut)", ylabel="accounts",
+       title="How many times each account changed level")
+plt.tight_layout()
+plt.show()
+
+# %% [markdown]
+# The detector of Sprint 1 failed in both directions: it flagged the monthly payday cycle as changes in accounts near
+# zero (up to 27 in three years) and missed clear jumps in large accounts, because its threshold was tied to the typical
+# balance instead of to how much the account normally moves. `ruptures` (PELT, `l1` cost, regimes of at least 30 days),
+# run on the balance divided by its normal movement, fixes both. On the medium dataset the setting chosen with
+# artificial shifts (raw balance, penalty factor 5) finds 87% of the shifts of three units and flags 1.8 change points
+# per year on accounts without artificial shifts; removing the calendar cycle first did not find more shifts at the
+# same number of changes, so we keep the raw balance, and the choice does not depend on the 15-day margin. At the last
+# cut, 487 of the 500 accounts changed level at least once, five times in the median account, by a median of about
+# €1,100, and 43% of the changes go down. Steady growth is still cut into a few pieces, because the method looks for
+# steps between flat stretches, and the next part reads those pieces as a trend. As a forecast of the level, the median
+# since the last change does not beat the median of the last 30 days: change points describe what happened to an
+# account, which is what the rest of this section needs, rather than forecasting it on their own.
+
+
+# %% [markdown]
+# ### 4.2 What kind of change was it? (T2)
+#
+# A change point says that the level moved, not what happened. In this part we turn the change points into events
+# (level changes, peaks that come back, trends, and changes in the last 30 days that the detector cannot see yet),
+# measure each event, give it a type, and end with one state per account and cut. The size of each change is read in
+# units of the account's normal movement, measured as in 4.1.
+
+# %%
+def normal_movement(x):
+    """The account's normal movement, as measured for the change points of 4.1."""
+    return prepared_signal(x, CYCLE_REMOVED)[1]
+
+# %% [markdown]
+# We follow a fixed set of accounts through this part. In the medium dataset these are an account that empties a
+# few days before the last cut (328), one that empties on 5 August 2022, the day repaired in Sprint 1 when the calendar
+# changed (152), one with several clear steps up and down (45), and one that grows steadily (323), plus two accounts
+# drawn at random. In other datasets the named accounts are replaced by random ones.
+
+# %%
+rng = np.random.default_rng(RANDOM_STATE)
+named = [a for a in (328, 152, 45, 323) if a in bal.index]
+others = [a for a in cps.account.unique() if a not in named]
+sample_ids = [int(a) for a in named + list(rng.choice(others, size=6 - len(named), replace=False))]
+print("Sample accounts:", sample_ids)
+
+
+def plot_changes(ids, title):
+    fig, axes = plt.subplots(len(ids), 1, figsize=(13, 2.4 * len(ids)), sharex=True)
+    for ax, a in zip(np.atleast_1d(axes), ids):
+        ax.plot(bal.columns, bal.loc[a], lw=0.8)
+        pts = last_cps[last_cps.account == a]
+        for d, direction in zip(pts.change_point, pts.direction):
+            ax.axvline(d, color="tab:green" if direction == "up" else "tab:red", lw=1.4)
+        ax.axvline(origins[-1], color="grey", lw=0.8)
+        ax.set_title(f"Account {a} · {len(pts)} change points (green up, red down; grey line: last cut)",
+                     fontsize=10, loc="left")
+    fig.suptitle(title, y=1.0)
+    plt.tight_layout()
+    plt.show()
+
+
+plot_changes(sample_ids, "Change points at the last cut")
+
+# %% [markdown]
+# #### From change points to events
+#
+# The change points are the raw material, but some of them only make sense together, and the most recent days before a
+# cut have none. Before classifying anything we turn the list of each account, at each cut, into a list of events.
+#
+# - Large and small changes. We measure each change in units of the account's normal movement, as in the
+#   change-point part (4.1). A change of 3 units or more is large: it is the size of the artificial shifts the detector
+#   was tuned to find (87% of them found). On the medium dataset half of the changes are below 2.1 units and a quarter
+#   above 4.1.
+# - Peaks. A large change followed, within 90 days, by a change in the opposite direction that brings the balance
+#   back to within a quarter of the first change is one event: money that came in and went out (or the reverse). The
+#   detector only sees peaks that last at least 30 days; shorter ones belong to the cleaning of isolated spikes.
+# - Trends. Three or more small changes in a row in the same direction, at most 120 days apart, are one event: an
+#   account that grows or shrinks steadily and that the detector, which looks for steps between flat stretches, cuts
+#   into pieces. A large change breaks a trend.
+# - Level changes. The large changes that are not part of a peak.
+# - Minor changes. The small changes that are not part of a trend; we keep them but do not classify them.
+# - Recent changes. A regime must last 30 days before the detector can see it, so a change in the last 30 days
+#   before a cut is invisible to it. We compare the median of the last 7 days with the median since the last change
+#   point (at most 90 days back, and stopping 30 days before the cut) and flag a recent change when the difference is
+#   of 3 units or more. These are provisional: the account may still come back.
+#
+# Every threshold above is ours; the table after the next figure shows how the counts move when each of them changes.
+
+# %%
+LARGE_UNITS = 3.0           # a change of at least this many units of normal movement is large
+PEAK_MAX_DAYS = 90          # most days between the two changes of a peak
+PEAK_RETURN = 0.25          # the balance must come back to within this share of the first change
+TREND_MIN_STEPS = 3         # least number of small changes in a row that form a trend
+TREND_MAX_GAP = 120         # most days between two steps of a trend
+RECENT_DAYS = 7             # days at the end of the history that stand for the current balance
+RECENT_BLIND = MIN_SIZE     # days before a cut where the detector cannot see a change
+RECENT_REF_DAYS = 90        # most days of history used as the reference level
+
+
+def account_events(g, x, large=LARGE_UNITS, peak_days=PEAK_MAX_DAYS, peak_return=PEAK_RETURN,
+                   trend_steps=TREND_MIN_STEPS, trend_gap=TREND_MAX_GAP):
+    """Events of one account at one cut, from its change points `g` (sorted by date) and its history `x`."""
+    g = g.sort_values("change_point").reset_index(drop=True)
+    used = np.zeros(len(g), dtype=bool)
+    events = []
+
+    def event(kind, i, j, size):
+        first, end = g.loc[i], g.loc[j]
+        events.append({"type": kind, "start": first.change_point, "end": end.change_point,
+                       "direction": "up" if size > 0 else "down", "size_eur": size,
+                       "units": abs(size) / first.normal_movement, "level_before": first.median_before,
+                       "level_after": end.median_after})
+
+    for i in range(len(g) - 1):                                         # peaks
+        a, b = g.loc[i], g.loc[i + 1]
+        if used[i] or a.units < large or a.direction == b.direction:
+            continue
+        if (b.change_point - a.change_point).days > peak_days:
+            continue
+        if abs(b.median_after - a.median_before) <= peak_return * abs(a.change_eur):
+            used[i] = used[i + 1] = True
+            event("peak", i, i + 1, a.change_eur)
+
+    i = 0                                                               # trends
+    while i < len(g):
+        if used[i] or g.loc[i, "units"] >= large:
+            i += 1
+            continue
+        j = i
+        while (j + 1 < len(g) and not used[j + 1] and g.loc[j + 1, "units"] < large
+               and g.loc[j + 1, "direction"] == g.loc[i, "direction"]
+               and (g.loc[j + 1, "change_point"] - g.loc[j, "change_point"]).days <= trend_gap):
+            j += 1
+        if j - i + 1 >= trend_steps:
+            used[i:j + 1] = True
+            event("trend", i, j, g.loc[i:j, "change_eur"].sum())
+            i = j + 1
+        else:
+            i += 1
+
+    for i in range(len(g)):                                             # level changes and minor changes
+        if not used[i]:
+            event("level change" if g.loc[i, "units"] >= large else "minor change", i, i, g.loc[i, "change_eur"])
+
+    cut_day = x.index[-1]                                               # recent change
+    last_cp = g.change_point.max() if len(g) else x.index[0]
+    ref_start = max(last_cp, cut_day - pd.Timedelta(days=RECENT_REF_DAYS), x.index[0])
+    ref = x.loc[ref_start:cut_day - pd.Timedelta(days=RECENT_BLIND)]
+    if len(ref) >= 14:
+        noise = normal_movement(x)
+        recent = float(x.tail(RECENT_DAYS).median())
+        size = recent - float(ref.median())
+        if abs(size) / noise >= large:
+            events.append({"type": "recent change", "start": x.index[-RECENT_BLIND], "end": cut_day,
+                           "direction": "up" if size > 0 else "down", "size_eur": size,
+                           "units": abs(size) / noise, "level_before": float(ref.median()),
+                           "level_after": recent})
+    return events
+
+
+def events_for(acc, **rules):
+    rows = []
+    for cut_day in origins:
+        x = bal.loc[acc, :cut_day].dropna()
+        if len(x) < 3 * MIN_SIZE:
+            continue
+        g = cps[(cps.account == acc) & (cps.cut == cut_day)]
+        for e in account_events(g, x, **rules):
+            rows.append({"account": acc, "cut": cut_day, **e})
+    return rows
+
+
+ev_rows = Parallel(n_jobs=N_JOBS)(delayed(events_for)(a) for a in bal.index)
+events = pd.DataFrame([r for rows in ev_rows for r in rows])
+ev_last = events[events.cut == origins[-1]]
+counts = pd.DataFrame({
+    "events": ev_last.groupby("type").size(),
+    "accounts": ev_last.groupby("type").account.nunique(),
+    "share going down": ev_last.groupby("type").direction.apply(lambda d: (d == "down").mean()).round(2),
+    "median size (EUR)": ev_last.groupby("type").size_eur.apply(lambda v: v.abs().median()).round(0),
+})
+print(f"Events at the last cut ({origins[-1].date()}), from {len(last_cps)} change points:")
+print(counts.to_string())
+save_result(events.assign(cut=events.cut.dt.date, start=events.start.dt.date, end=events.end.dt.date).round(2),
+            "03_s4_events_per_account", "Per account and cut: level changes, peaks, trends, minor and recent changes "
+            "built from the change points, with direction, size in euros and in units of normal movement",
+            index=False)
+
+# %%
+colours = {"level change": "tab:purple", "peak": "tab:orange", "trend": "tab:olive", "recent change": "tab:red"}
+
+
+def plot_events(ids, title):
+    fig, axes = plt.subplots(len(ids), 1, figsize=(13, 2.5 * len(ids)), sharex=True)
+    for ax, a in zip(np.atleast_1d(axes), ids):
+        ax.plot(bal.columns, bal.loc[a], lw=0.8, color="tab:blue")
+        e = ev_last[ev_last.account == a]
+        for r in e.itertuples():
+            if r.type in ("trend", "peak", "recent change"):
+                ax.axvspan(r.start, r.end, color=colours[r.type], alpha=0.25)
+            elif r.type == "level change":
+                ax.axvline(r.start, color=colours[r.type], lw=1.6)
+        ax.axvline(origins[-1], color="grey", lw=0.8)
+        label = ", ".join(f"{n} {t}" for t, n in e.type.value_counts().items()) or "no events"
+        ax.set_title(f"Account {a} · {label}", fontsize=10, loc="left")
+    handles = [plt.Line2D([], [], color=c, lw=6, alpha=0.5) for c in colours.values()]
+    plt.tight_layout()
+    fig.suptitle(title, y=1.03)
+    fig.legend(handles, list(colours), loc="upper center", bbox_to_anchor=(0.5, 1.015), ncol=4, fontsize=9)
+    plt.show()
+
+
+plot_events(sample_ids, "Events at the last cut (purple lines: level changes; shaded: peaks, trends, recent changes)")
+
+# %% [markdown]
+# #### How much the counts depend on our thresholds
+#
+# We change one threshold at a time, keeping the others at their values above, and count the events of each type at
+# the last cut. A rule whose counts swing with small changes of its threshold would need a better reason than the one
+# we gave.
+
+# %%
+GRID = {
+    "large (units)": ("large", [2.0, 3.0, 4.0]),
+    "peak: most days": ("peak_days", [60, 90, 120]),
+    "peak: return within": ("peak_return", [0.15, 0.25, 0.5]),
+    "trend: least steps": ("trend_steps", [2, 3, 4]),
+    "trend: most days between steps": ("trend_gap", [90, 120, 180]),
+}
+
+
+def count_at_last_cut(acc, **rules):
+    x = bal.loc[acc, :origins[-1]].dropna()
+    if len(x) < 3 * MIN_SIZE:
+        return []
+    g = cps[(cps.account == acc) & (cps.cut == origins[-1])]
+    return [e["type"] for e in account_events(g, x, **rules)]
+
+
+sens_rows = []
+for name, (arg, values) in GRID.items():
+    for v in values:
+        types = Parallel(n_jobs=N_JOBS)(delayed(count_at_last_cut)(a, **{arg: v}) for a in bal.index)
+        c = pd.Series([t for ts in types for t in ts]).value_counts()
+        sens_rows.append({"threshold": name, "value": v, **{t: int(c.get(t, 0)) for t in
+                          ["level change", "peak", "trend", "minor change", "recent change"]}})
+threshold_table = pd.DataFrame(sens_rows)
+print(threshold_table.to_string(index=False))
+save_result(threshold_table, "03_s4_event_threshold_sensitivity", "Events of each type at the last cut when one "
+            "threshold changes at a time", index=False)
+
+# %% [markdown]
+# #### What each event looks like
+#
+# To tell the types apart we measure five things for every level change, peak, trend and recent change, always with
+# the history up to the cut only.
+#
+# - Size, in euros, in units of normal movement, and as a share of the level before: a drop of €5 000 means
+#   something different in an account of €6 000 and in one of €600 000.
+# - Speed: how many days the balance took to cover the middle 80% of the move (from 10% to 90% of the way from the
+#   old level to the new one), searched in the 30 days on either side of the change. A drain in one or two days reads
+#   differently from one spread over a month.
+# - Level after: the median of the 30 days after the change (fewer when the cut comes first), and what is left of
+#   the old level, as a share.
+# - Activity after: the share of days on which the balance moved after the change, until the cut and at most one
+#   year, next to the same share in the 90 days before it; for a recent change, in its last 7 days. An account that
+#   keeps moving is still in use; one that stops moving is not. A first version looked only at the 90 days after the
+#   change, and an account that was quiet for three months and then moved again for a year was taken as stopped.
+# - Return: whether the balance came back to within a quarter of the change from the old level, in the 180 days
+#   after the move was complete (30 days after the change) and before the cut, and after how many days.
+#
+# We also keep how many days of history the account has after the change, because every measure after the change is
+# less reliable when the cut comes soon after it.
+
+# %%
+SPEED_WINDOW = 30           # days on either side of a change where its speed is measured
+ACTIVITY_DAYS = 90          # days before a change used for its activity
+ACTIVITY_AFTER_DAYS = 365   # days after a change used for activity (fewer when the cut comes first)
+RETURN_SHARE = 0.25         # back to within this share of the change from the old level counts as a return
+RETURN_DAYS = 180           # a return counts only within this many days after the move is complete
+
+
+def moved(x):
+    """True on the days when the balance changed by more than one cent."""
+    return x.diff().abs() > 0.01
+
+
+def describe_event(e, x):
+    start, end, cut_day = pd.Timestamp(e["start"]), pd.Timestamp(e["end"]), x.index[-1]
+    before, after, size = e["level_before"], e["level_after"], e["size_eur"]
+    out = {"share_of_level": size / max(abs(before), 1.0),
+           "share_left": after / before if before >= 1.0 else np.nan,
+           "days_after": (cut_day - end).days}
+    w = x.loc[start - pd.Timedelta(days=SPEED_WINDOW):end + pd.Timedelta(days=SPEED_WINDOW)]
+    progress = (w - before) / size if size != 0 else w * np.nan
+    reached_10 = progress[progress >= 0.1]
+    if len(reached_10):
+        reached_90 = progress.loc[reached_10.index[0]:][lambda p: p >= 0.9]
+        out["speed_days"] = (reached_90.index[0] - reached_10.index[0]).days if len(reached_90) else np.nan
+    else:
+        out["speed_days"] = np.nan
+    if e["type"] == "trend":
+        out["speed_days"] = (end - start).days
+    m = moved(x)
+    out["active_before"] = float(m.loc[start - pd.Timedelta(days=ACTIVITY_DAYS):start - pd.Timedelta(days=1)].mean())
+    if e["type"] == "recent change":                       # nothing after a recent change: use its last days
+        after_days = m.tail(RECENT_DAYS)
+    else:
+        after_days = m.loc[end + pd.Timedelta(days=1):end + pd.Timedelta(days=ACTIVITY_AFTER_DAYS)]
+    out["active_after"] = float(after_days.mean()) if len(after_days) else np.nan
+    if e["type"] == "peak":
+        out["returned"], out["days_to_return"] = True, (end - start).days
+        return out
+    done = end + pd.Timedelta(days=SPEED_WINDOW)           # search for a return once the move is complete
+    later = x.loc[done:done + pd.Timedelta(days=RETURN_DAYS)]
+    back = later[(later - before).abs() <= RETURN_SHARE * abs(size)]
+    out["returned"] = bool(len(back))
+    out["days_to_return"] = (back.index[0] - end).days if len(back) else np.nan
+    return out
+
+
+def describe_account(acc):
+    rows = []
+    for cut_day, g in events[(events.account == acc) & (events.type != "minor change")].groupby("cut"):
+        x = bal.loc[acc, :cut_day].dropna()
+        for e in g.to_dict("records"):
+            rows.append({**e, **describe_event(e, x)})
+    return rows
+
+
+desc_rows = Parallel(n_jobs=N_JOBS)(delayed(describe_account)(a) for a in bal.index)
+described = pd.DataFrame([r for rows in desc_rows for r in rows])
+save_result(described.assign(cut=described.cut.dt.date, start=pd.to_datetime(described.start).dt.date,
+                             end=pd.to_datetime(described.end).dt.date).round(3),
+            "03_s4_event_measures", "Per event (level changes, peaks, trends, recent changes) and cut: size, speed, "
+            "level after, activity before and after, and whether the balance came back", index=False)
+
+d_last = described[described.cut == origins[-1]]
+summary_cols = ["share_of_level", "share_left", "speed_days", "active_before", "active_after", "days_after"]
+print("Medians at the last cut, by type and direction:")
+print(d_last.groupby(["type", "direction"])[summary_cols].median().round(2).to_string())
+print("\nShare that came back before the cut:")
+print(d_last[d_last.type != "peak"].groupby(["type", "direction"]).returned.mean().round(2).to_string())
+
+# %% [markdown]
+# The drops are where the types we are after should separate. Each point below is a level change or a recent change
+# that goes down, at the last cut: how much of the old level is left against how active the account stayed. Drains
+# that stop should sit in the bottom-left corner (little left, no movement); drains of an account that stays in use in
+# the bottom-right; partial drops higher up.
+
+# %%
+drops = d_last[(d_last.direction == "down") & d_last.type.isin(["level change", "recent change"])]
+fig, ax = plt.subplots(figsize=(8, 5))
+for kind, marker in (("level change", "o"), ("recent change", "^")):
+    s = drops[drops.type == kind]
+    ax.scatter(s.active_after, s.share_left.clip(-0.5, 1.2), marker=marker, alpha=0.6, label=kind)
+for a in [a for a in sample_ids if a in set(drops.account)]:
+    r = drops[drops.account == a].iloc[-1]
+    ax.annotate(str(a), (r.active_after, min(max(r.share_left, -0.5), 1.2)), fontsize=9,
+                textcoords="offset points", xytext=(5, 3))
+ax.axhline(0, color="grey", lw=0.8)
+ax.set(xlabel="share of days with movement after the drop", ylabel="share of the old level left (clipped)",
+       title=f"Drops at the last cut ({len(drops)})")
+ax.legend()
+plt.tight_layout()
+plt.show()
+
+# %% [markdown]
+# #### The types
+#
+# With these measures each event gets one type. The rules read the picture above.
+#
+# - Came back: a peak, or a level change after which the balance returned to within a quarter of the change from
+#   the old level within 180 days. The money passed through.
+# - Parked and left: a drop that takes the account back to within a quarter of its last rise from where it was
+#   before that rise (a level change up, or a peak), however long the money stayed; the rise gets the same type. Checking the cases by eye (below) showed accounts that
+#   are usually near zero, receive a large amount, keep it for months and then return to near zero; with the 180-day
+#   limit alone their drop looked like an emptied account. Possible readings: savings parked for a while, the proceeds
+#   of a sale waiting to be used.
+# - Drained and stopped: a drop that leaves at most 10% of the old level (or ends below zero), from an old level
+#   that was itself large for the account (at least 3 units of its normal movement), and after which the account moves
+#   on less than half as many days as before. Possible readings: the account was closed or its holder died. The
+#   condition on the old level was added after checking the cases by eye: an account that lives near zero and slips
+#   from €600 to a small overdraft has lost almost all its balance in relative terms, but it held little to begin
+#   with.
+# - Drained, still active: the same drop, but the account keeps moving at least half as often as before. Possible
+#   readings: a large purchase or a transfer to another account.
+# - Partial drop: a drop that leaves more than 10% of the old level. A large expense, not an emptied account.
+# - Moved up: a rise that stays. Possible readings: an inheritance, the sale of an asset, a new salary.
+# - Trend up and trend down: steady growth or decline, kept apart from single events.
+#
+# Activity is compared with the account's own activity before the drop, because no account moves every day (the most
+# active move on about 70% of days). A drop found in the last 30 days before the cut is provisional: we keep its type
+# but mark it, since the account may still come back. The readings in brackets are hypotheses: the balances show that
+# an account emptied and stopped, not why.
+
+# %%
+LEFT_MAX = 0.10             # a drop that leaves at most this share of the old level empties the account
+STOP_RATIO = 0.5            # activity after below this share of the activity before means the account stopped
+
+
+def parked_money(d, back_share=RETURN_SHARE):
+    """True for a drop that takes the account back to where it was before its last rise, and for that rise."""
+    parked = pd.Series(False, index=d.index)
+    singles = d[d.type.isin(["level change", "recent change", "peak"])].sort_values("start")
+    for _, g in singles.groupby(["account", "cut"]):
+        rise = None
+        for i, r in g.iterrows():
+            if r.direction == "up":
+                rise = (i, r)                                 # a peak that rose also sets where the account was
+            elif rise is not None and r.type != "peak":
+                j, up = rise
+                if abs(r.level_after - up.level_before) <= back_share * abs(up.size_eur):
+                    parked[i] = True
+                    if up.type != "peak":
+                        parked[j] = True
+    return parked
+
+
+def classify(d, left_max=LEFT_MAX, stop_ratio=STOP_RATIO):
+    """Type of every event in the table of measures `d`."""
+    normal = d.size_eur.abs() / d.units                      # the account's normal movement at that cut
+    held_money = d.level_before >= LARGE_UNITS * normal      # the old level was itself large for the account
+    drained = (d.direction == "down") & ((d.share_left <= left_max) | (d.level_after < 0)) & held_money
+    stopped = d.active_after < stop_ratio * d.active_before
+    kind = pd.Series("moved up", index=d.index)
+    kind[d.direction == "down"] = "partial drop"
+    kind[drained & ~stopped] = "drained, still active"
+    kind[drained & stopped] = "drained and stopped"
+    kind[d.type == "trend"] = np.where(d.direction[d.type == "trend"] == "up", "trend up", "trend down")
+    kind[(d.type == "peak") | ((d.type != "trend") & d.returned)] = "came back"
+    kind[parked_money(d)] = "parked and left"
+    return kind
+
+
+described["kind"] = classify(described)
+described["provisional"] = described.type == "recent change"
+d_last = described[described.cut == origins[-1]]
+kinds = pd.DataFrame({
+    "events": d_last.groupby("kind").size(),
+    "accounts": d_last.groupby("kind").account.nunique(),
+    "of which recent (provisional)": d_last.groupby("kind").provisional.sum(),
+    "median change (EUR)": d_last.groupby("kind").size_eur.median().round(0),
+}).fillna(0)
+print(f"Types at the last cut ({origins[-1].date()}):")
+print(kinds.to_string())
+
+per_cut = described.groupby(["cut", "kind"]).account.nunique().unstack(0).fillna(0).astype(int)
+per_cut.columns = [str(c.date()) for c in per_cut.columns]
+print("\nAccounts with at least one event of each type, by cut:")
+print(per_cut.to_string())
+save_result(described.assign(cut=described.cut.dt.date, start=pd.to_datetime(described.start).dt.date,
+                             end=pd.to_datetime(described.end).dt.date).round(3),
+            "03_s4_event_types", "Per event and cut: the measures of each event and the type given by the rules "
+            "above", index=False)
+
+# %% [markdown]
+# We check how much the number of drained-and-stopped accounts, the group that matters most for the next steps,
+# depends on the two thresholds above and on the size from which a change counts as large, at
+# the last cut.
+
+# %%
+def drained_stopped_accounts(left_max=LEFT_MAX, stop_ratio=STOP_RATIO, d=None):
+    d = d_last if d is None else d
+    k = classify(d, left_max, stop_ratio)
+    return int(d.loc[k == "drained and stopped", "account"].nunique()), int(d.loc[k == "drained, still active",
+                                                                                "account"].nunique())
+
+
+def last_cut_measures(large):
+    """Events and their measures at the last cut with a different size for a large change."""
+    rows = []
+    for acc in bal.index:
+        x = bal.loc[acc, :origins[-1]].dropna()
+        if len(x) < 3 * MIN_SIZE:
+            continue
+        g = cps[(cps.account == acc) & (cps.cut == origins[-1])]
+        for e in account_events(g, x, large=large):
+            if e["type"] != "minor change":
+                rows.append({"account": acc, "cut": origins[-1], **e, **describe_event(e, x)})
+    return pd.DataFrame(rows)
+
+
+rows = []
+for v in [0.05, 0.10, 0.20]:
+    rows.append({"threshold": "level left at most", "value": v, **dict(zip(
+        ["drained and stopped", "drained, still active"], drained_stopped_accounts(left_max=v)))})
+for v in [0.33, 0.50, 0.67]:
+    rows.append({"threshold": "activity after below (share of before)", "value": v, **dict(zip(
+        ["drained and stopped", "drained, still active"], drained_stopped_accounts(stop_ratio=v)))})
+for v in [2.0, 3.0, 4.0]:
+    rows.append({"threshold": "large change (units)", "value": v, **dict(zip(
+        ["drained and stopped", "drained, still active"], drained_stopped_accounts(d=last_cut_measures(v))))})
+kind_sensitivity = pd.DataFrame(rows)
+print("Accounts at the last cut when one threshold changes:")
+print(kind_sensitivity.to_string(index=False))
+save_result(kind_sensitivity, "03_s4_type_threshold_sensitivity", "Drained-and-stopped and drained-still-active "
+            "accounts at the last cut when one threshold changes at a time", index=False)
+
+# %%
+stopped_list = (d_last[d_last.kind == "drained and stopped"]
+                .sort_values("size_eur")[["account", "type", "start", "level_before", "level_after", "share_left",
+                                          "speed_days", "active_before", "active_after", "provisional"]])
+print("Drained-and-stopped accounts at the last cut:")
+print(stopped_list.round(2).to_string(index=False))
+
+# %% [markdown]
+# #### Checking the cases by eye
+#
+# Rules this simple need to be read against the series they classify. We plot the four drained-and-stopped accounts
+# and the six drained-but-active accounts with the largest drops, with the old and the new level, and look closely at
+# account 152, whose drop falls on 5 August 2022, the day repaired in Sprint 1 when the calendar changed.
+
+# %%
+def plot_cases(rows, title):
+    if len(rows) == 0:
+        print(f"{title}: no accounts at the last cut.")
+        return
+    fig, axes = plt.subplots(len(rows), 1, figsize=(13, 2.5 * len(rows)))
+    for ax, r in zip(np.atleast_1d(axes), rows.itertuples()):
+        s = bal.loc[r.account].dropna()
+        ax.plot(s.index, s, lw=0.8, color="tab:blue")
+        ax.axvline(pd.Timestamp(r.start), color="tab:red", lw=1.2)
+        ax.axhline(r.level_before, color="grey", lw=0.8, ls="--")
+        ax.axhline(r.level_after, color="tab:red", lw=0.8, ls="--")
+        ax.axvline(origins[-1], color="grey", lw=0.8)
+        ax.set_title(f"Account {r.account} · {r.kind} · €{r.level_before:,.0f} → €{r.level_after:,.0f} · activity "
+                     f"{r.active_before:.0%} → {r.active_after:.0%}" + (" · provisional" if r.provisional else ""),
+                     fontsize=10, loc="left")
+    fig.suptitle(title, y=1.0)
+    plt.tight_layout()
+    plt.show()
+
+
+plot_cases(d_last[d_last.kind == "drained and stopped"].sort_values("size_eur"),
+           "Drained and stopped (red line: start of the drop; dashed: level before and after)")
+plot_cases(d_last[d_last.kind == "drained, still active"].sort_values("size_eur").head(6),
+           "Drained, still active: the six largest drops")
+
+# %%
+if 152 in bal.index:
+    raw152 = pd.read_csv(resolve_path(DATA_PATH)).set_index("ACCOUNT_ID").loc[152]
+    raw152.index = pd.to_datetime(raw152.index)
+    check = pd.DataFrame({"file as given": raw152.loc["2022-07-31":"2022-08-10"],
+                          "after the calendar repair": bal.loc[152, "2022-07-31":"2022-08-10"]}).round(0)
+    print("Account 152 around the change of calendar (until 6 August each column holds the previous day's close):")
+    print(check.to_string())
+
+# %% [markdown]
+# #### The state of each account at each cut
+#
+# The anomaly segmentation needs one label per account and cut, not a list of events. We give each account the state
+# that describes where it stands on the last day of its history:
+#
+# - Drained and stopped: it has a drained-and-stopped event.
+# - New level: its last event that moved the level (moved up, partial drop, drained but active, parked and left)
+#   happened in the 180 days before the cut, so that a fixed window of a year would mix the old level with the new.
+# - Steady trend: it is in a trend that ended less than 90 days before the cut.
+# - No recent change: none of the above. These accounts follow the segmentation of Sprint 1.
+#
+# Changes found in the last 30 days are provisional and are marked as such. We also keep the date of the last change,
+# the median balance since then and the dates of the last trend, which the anomaly groups of 4.3 use.
+
+# %%
+NEW_LEVEL_DAYS = 180        # a change of level in this many days before the cut makes the level new
+TREND_RECENT_DAYS = 90      # a trend that ended this many days before the cut is still going
+LEVEL_KINDS = ["moved up", "partial drop", "drained, still active", "parked and left"]
+
+
+def account_state(acc, new_days=NEW_LEVEL_DAYS):
+    rows = []
+    for cut_day in origins:
+        x = bal.loc[acc, :cut_day].dropna()
+        if len(x) < 3 * MIN_SIZE:
+            continue
+        g = described[(described.account == acc) & (described.cut == cut_day)]
+        moves = g[g.kind.isin(LEVEL_KINDS + ["drained and stopped"])].sort_values("start")
+        last_move = moves.iloc[-1] if len(moves) else None
+        trends = g[g.kind.isin(["trend up", "trend down"])]
+        if (g.kind == "drained and stopped").any():
+            state = "drained and stopped"
+        elif last_move is not None and (cut_day - pd.Timestamp(last_move.start)).days <= new_days:
+            state = "new level"
+        elif len(trends) and (cut_day - pd.Timestamp(trends.end.max())).days <= TREND_RECENT_DAYS:
+            state = "steady trend"
+        else:
+            state = "no recent change"
+        since = pd.Timestamp(last_move.start) if last_move is not None else x.index[0]
+        last_trend = trends.loc[pd.to_datetime(trends.end).idxmax()] if len(trends) else None
+        rows.append({"account": acc, "cut": cut_day, "state": state,
+                     "last_change": since if last_move is not None else pd.NaT,
+                     "last_change_kind": last_move.kind if last_move is not None else None,
+                     "provisional": bool(last_move.provisional) if last_move is not None else False,
+                     "median_since_last_change": float(x.loc[since:].median()),
+                     "trend_start": pd.Timestamp(last_trend.start) if last_trend is not None else pd.NaT,
+                     "trend_end": pd.Timestamp(last_trend.end) if last_trend is not None else pd.NaT,
+                     "trend_direction": last_trend.direction if last_trend is not None else None})
+    return rows
+
+
+state_rows = Parallel(n_jobs=N_JOBS)(delayed(account_state)(a) for a in bal.index)
+states = pd.DataFrame([r for rows in state_rows for r in rows])
+state_counts = states.pivot_table(index="state", columns="cut", values="account", aggfunc="count").fillna(0).astype(int)
+state_counts.columns = [str(c.date()) for c in state_counts.columns]
+print("Accounts in each state, by cut:")
+print(state_counts.to_string())
+print(f"\nOf the new levels at the last cut, provisional (found in the last 30 days): "
+      f"{int(states[(states.cut == origins[-1]) & (states.state == 'new level')].provisional.sum())}")
+save_result(states.round(2), "03_s4_account_state_per_cut",
+            "Per account and cut: state (drained and stopped, new level, steady trend, no recent change), date and "
+            "type of the last change of level and the median balance since then", index=False)
+
+rows = []
+for d in (90, 180, 365):
+    s = pd.Series([r["state"] for r in sum(Parallel(n_jobs=N_JOBS)(delayed(account_state)(a, d) for a in bal.index),
+                                              []) if r["cut"] == origins[-1]]).value_counts()
+    rows.append({"days for a new level": d, **s.to_dict()})
+print("\nStates at the last cut for other windows of a new level:")
+print(pd.DataFrame(rows).fillna(0).to_string(index=False))
+
+# %% [markdown]
+# Turning change points into events gives a readable picture of the accounts. Large changes (at least 3 units of the
+# account's normal movement) are level changes or, when the balance comes back within 90 days, peaks; runs of small
+# changes in one direction are trends; and a separate check finds changes in the last 30 days before a cut, which the
+# detector cannot see. Each event gets a type from five measures: size, speed, level after, activity after and return.
+# On the medium dataset most changes pass through: at the last cut 248 accounts have money that came back within six
+# months and 50 have money that stayed for months and then left.
+#
+# Drained and stopped is rare: two accounts at the last cut, 328 (from about €132,000 to zero in November 2022,
+# provisional) and 152 (from about €21,000 to an overdraft of €7,200 on 5 August 2022, almost no movement since), and
+# the count stays at one or two for every threshold we tried. The drop of account 152 falls on the day repaired when
+# the calendar changed, but the overdraft is already in the columns that were not repaired, so the drop is real; the
+# repair only decides whether it happened on the 5th or the 6th. Drained but still active is a group of about 17
+# accounts, large drops after which the account keeps being used, but its size depends on how little must be left for
+# a drop to count as a drain (8 to 28 accounts for 5% to 20%).
+#
+# Checking the cases by eye changed three rules: money that is parked for months and then leaves is its own type,
+# activity after a drop is measured over up to a year, and a drain must start from a level that was large for the
+# account. Without them, four accounts were called drained and stopped, and two of them were not. The readings remain
+# hypotheses: the balances show that an account emptied and stopped, not that it was closed or that its holder died,
+# and the same holds for purchases, inheritances or parked savings.
+
+# %% [markdown]
+# ### 4.3 Do the anomaly groups forecast better? (T3)
+#
+# Sprint 2 added a 20% flag to the segment rule and two guards to the near-zero forecast, all chosen by hand on the
+# folds where they were scored. In this part we replace them with groups built from the states of 4.2, give the
+# anomaly groups forecasts of their own, and compare the result with the Sprint 2 pipeline of section 3.
+
+# %% [markdown]
+# #### The new segmentation
+#
+# Each account now gets one group at each cut. The anomaly groups come first and are kept apart:
+#
+# - drained and stopped;
+# - new level, 30 days or more: the last change of level happened between 30 and 180 days before the cut, so the
+#   detector has dated it;
+# - new level, last 30 days: the change is in the blind spot of the detector, flagged by the median of the last 7
+#   days, and provisional; we do not know its exact day yet;
+# - steady trend.
+#
+# The accounts with no recent change go through the segment rule of Sprint 1 (dormant, near-zero or overdraft, stable
+# positive, volatile positive) without the 20% condition that Sprint 2 added. That condition moved a stable account to
+# the near-zero group when its lowest balance of the last year had been below 20% of its median. It was a hand-made
+# detector of change, chosen on the same folds where it was scored; the states of the previous section now do that
+# job with a method we can describe and test.
+
+# %%
+SPECIAL = ["drained and stopped", "new level, 30 days or more", "new level, last 30 days", "steady trend"]
+
+
+def state_table(o):
+    """The state columns of every account at cut o, in the order of the balance matrix."""
+    s = states[states.cut == o].set_index("account").reindex(bal.index)
+    s["state"] = s["state"].fillna("no recent change")
+    s["provisional"] = s["provisional"].fillna(False).astype(bool)
+    return s
+
+
+def new_groups(o):
+    """Group of every account at cut o: anomaly group first, Sprint 1 rule (without the 20% flag) for the rest."""
+    s = state_table(o)
+    base = segments(B[:, :cut[o]])
+    st, prov = s["state"].to_numpy(), s["provisional"].to_numpy()
+    grp = base.copy()
+    grp[st == "drained and stopped"] = "drained and stopped"
+    grp[(st == "new level") & ~prov] = "new level, 30 days or more"
+    grp[(st == "new level") & prov] = "new level, last 30 days"
+    grp[st == "steady trend"] = "steady trend"
+    return grp, base
+
+
+groups = {o: new_groups(o) for o in origins}
+seg_s2 = {o: segments_v2(B[:, :cut[o]]) for o in origins}
+GROUP_ORDER = SPECIAL + ["dormant", "near-zero / overdraft", "stable positive", "volatile positive"]
+sizes = pd.DataFrame({str(o.date()): pd.Series(groups[o][0]).value_counts() for o in origins}).reindex(GROUP_ORDER)
+sizes = sizes.fillna(0).astype(int)
+sizes_s2 = pd.DataFrame({str(o.date()): pd.Series(seg_s2[o]).value_counts() for o in origins}).fillna(0).astype(int)
+print("Accounts in each new group, by cut (the last column is the reserved fold, counted but never scored):")
+display(sizes)
+print("Sprint 2 segments, by cut:")
+display(sizes_s2)
+save_result(sizes, "03_s4_anomaly_group_sizes", "Accounts in each group of the new segmentation (anomaly groups, then "
+            "the Sprint 1 rule without the 20% flag), by cut")
+
+# %% [markdown]
+# How many accounts change group compared with Sprint 2? The table crosses the Sprint 2 segment (rows) with the new
+# group (columns), summed over the four tuning folds, and the line below it gives the share of accounts that moved in
+# each fold. We also count how many of the accounts that the 20% flag sent to the near-zero group are now in an anomaly
+# group, which tells us whether the flag and the states were catching the same accounts.
+
+# %%
+cross = sum(pd.crosstab(pd.Series(seg_s2[o], name="Sprint 2 segment"), pd.Series(groups[o][0], name="new group"))
+            .reindex(index=GROUP_ORDER[4:], columns=GROUP_ORDER).fillna(0) for o in TUNING).astype(int)
+cross = cross.loc[cross.sum(1) > 0, cross.sum(0) > 0]
+display(cross)
+
+moves_rows = []
+for o in origins:
+    grp, base = groups[o]
+    flagged = (seg_s2[o] == "near-zero / overdraft") & (base == "stable positive")
+    moves_rows.append({"cut": str(o.date()), "accounts that change group": int((grp != seg_s2[o]).sum()),
+                       "share (%)": 100 * (grp != seg_s2[o]).mean(),
+                       "flagged by the 20% rule": int(flagged.sum()),
+                       "of which now in an anomaly group": int((flagged & np.isin(grp, SPECIAL)).sum()),
+                       "of which now stable positive": int((flagged & (grp == "stable positive")).sum())})
+moves = pd.DataFrame(moves_rows).set_index("cut")
+display(moves.round(1))
+save_result(cross, "03_s4_anomaly_group_vs_sprint2", "Sprint 2 segment against the new group, accounts summed over "
+            "the four tuning folds")
+save_result(moves, "03_s4_anomaly_group_changes", "Per cut: accounts that change group against Sprint 2, and what "
+            "happened to the accounts flagged by the 20% rule")
+
+# %% [markdown]
+# Most of the accounts that the 20% flag sent to the near-zero group are back in the stable group, so we look at them.
+# For the last tuning cut we plot the four that spent the fewest days below 20% of their median during the last year
+# and the four that spent the most, with the 30 days that followed the cut.
+
+# %%
+o_fl = TUNING[-1]
+e_fl = cut[o_fl]
+R_fl = B[:, e_fl - 365:e_fl]
+med_fl = np.nanmedian(R_fl, 1)
+flag_rows = []
+for o in TUNING:
+    grp, base = groups[o]
+    m = (seg_s2[o] == "near-zero / overdraft") & (base == "stable positive") & (grp == "stable positive")
+    R = B[:, cut[o] - 365:cut[o]]
+    below = np.sum(R < 0.2 * np.nanmedian(R, 1)[:, None], 1)
+    flag_rows += [{"cut": str(o.date()), "account": bal.index[i], "days below 20% of the median": int(below[i])}
+                  for i in np.where(m)[0]]
+flagged_back = pd.DataFrame(flag_rows)
+print(f"{len(flagged_back)} cases over the four tuning cuts, {flagged_back.account.nunique()} distinct accounts; "
+      f"days below 20% of the median: median {flagged_back['days below 20% of the median'].median():.0f}, "
+      f"{100 * (flagged_back['days below 20% of the median'] <= 3).mean():.0f}% with 3 days or fewer")
+save_result(flagged_back, "03_s4_rule20_flagged_now_stable", "Accounts flagged by the 20% rule that are stable under "
+            "the new segmentation, with the days spent below 20% of their median in the last year", index=False)
+
+last = flagged_back[flagged_back.cut == str(o_fl.date())].sort_values("days below 20% of the median")
+pick = pd.concat([last.head(4), last.tail(4)]).drop_duplicates("account")
+fig, axes = plt.subplots(len(pick), 1, figsize=(12, 2.3 * len(pick)), squeeze=False)
+for ax, r in zip(axes[:, 0], pick.itertuples()):
+    i = bal.index.get_loc(r.account)
+    ax.plot(bal.columns[e_fl - 365:e_fl], R_fl[i], lw=0.8, color="tab:blue", label="last year (history)")
+    ax.plot(bal.columns[e_fl:e_fl + HORIZON], B[i, e_fl:e_fl + HORIZON], lw=1.0, color="black",
+            label="30 days to forecast")
+    ax.axhline(med_fl[i], color="tab:green", lw=0.8, ls="--", label="median of the year")
+    ax.axhline(0.2 * med_fl[i], color="tab:red", lw=0.8, ls=":", label="20% of the median")
+    ax.axvline(bal.columns[e_fl], color="grey", lw=0.6)
+    ax.set_title(f"Account {r.account}: {r[3]} days below the red line in the last year", fontsize=9, loc="left")
+axes[0, 0].legend(fontsize=7, ncol=4, loc="upper left")
+plt.tight_layout()
+FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+fig.savefig(FIGURES_DIR / "03_s4_rule20_flagged_accounts.png", dpi=110)
+plt.show()
+
+# %% [markdown]
+# None of these accounts looks anomalous. They are salary accounts: the balance jumps when the salary arrives and
+# falls until the next one. In one month the balance fell lower than usual, or the low days belong to a level that
+# ended almost a year before the cut, and that was enough for the flag to treat the account as near zero for a whole
+# year. The one account that is drifting towards zero (349) is still cyclical; it is hard to forecast, not anomalous.
+#
+# The comparison of the whole pipeline below measures what dropping the flag does on its own (the pipeline "Sprint 1
+# rule, no 20% flag" against Sprint 2). Over the four tuning folds it changes the official MAPE by +1.6 points (95% interval −0.6 to +4.8), the
+# median per-account MAPE by −1.4 points (−2.9 to +0.3) and the mean absolute error by −€28 (−€67 to +€1). None of the
+# differences can be told apart from luck. The flag was chosen while looking at the folds where it was scored, and the
+# accounts it catches are mostly ordinary salary accounts that touched the threshold once. We drop the 20% flag and
+# keep the simpler rule. Strictly, rule 12 accepts a change only when it wins; here we apply it to a rule that should
+# not have entered without passing it, and between two versions that do equally well we keep the one that was not
+# tuned on the test folds.
+
+
+# %% [markdown]
+# #### Forecasts for the anomaly groups
+#
+# Each anomaly group needs its own forecast. We fixed the default of each group before looking at any result, from
+# what the previous sections taught us, and we score the alternatives next to it.
+#
+# - Drained and stopped: the last balance, which is exact for an account that no longer moves. Alternative: zero.
+# - New level, 30 days or more: the median since the change, which uses only the new level and as many days of it
+#   as there are. Alternatives: the median of the last 30 days (which the change-point section found slightly better,
+#   on two folds and without a bootstrap) and the normal segment of the account, as if the change had not happened.
+# - New level, last 30 days: here the median of the last 30 days mixes the old level with the new one, and the date
+#   of the change is not known. We estimate it: inside the last 30 days we take the day that best splits the last 60
+#   days into a before and an after (the split with the smallest sum of absolute deviations from the median of each
+#   part, with at least 3 days after it), and forecast the median since that day. Alternatives: the median of the last
+#   7 days (the measure that flagged the change), the median of the last 30 days, and the normal segment.
+#
+# A plain median ignores what Sprint 2 learned about the MAPE: over-forecasting a small balance costs far more than
+# under-forecasting it. Many accounts on a new level live near zero, so for both new-level groups we add two
+# alternatives that take this into account: the MAPE-weighted median since the change (section 4 of notebook 02), and
+# the default median for every account except those that the Sprint 1 rule puts in the near-zero group, which keep the
+# near-zero strategy.
+# - Steady trend: a forecast that continues the trend. The level is the median of the last 30 days, which is less
+#   exposed to the salary cycle than a single day, and the slope is measured in euros per day on the weekly medians
+#   since the trend began, as the median of the slopes between every pair of weeks (the Theil–Sen estimator, which a
+#   single peak cannot pull). The forecast is the level plus the slope times the days ahead, counted from the middle of
+#   the 30 days. Alternatives: a damped trend, whose daily increments shrink by a factor of 0.98 each day, the last
+#   balance, the median of the last 30 days, and the mean daily rate of change since the trend began applied to the
+#   last balance and compounded day by day, which is how the trend would be read as a percentage.
+
+# %%
+def median_since(T, start_col, weighted=False):
+    """Per account: median of the balances from column start_col (inclusive) to the end of T; with weighted=True the
+    MAPE-weighted median of Sprint 2 (small balances count more)."""
+    cols = np.arange(T.shape[1])
+    keep = cols[None, :] >= start_col[:, None]
+    X = np.where(keep, T, np.nan)
+    return weighted_median_inv(X) if weighted else np.nanmedian(X, 1)
+
+
+def estimate_recent_start(T, ids, window=60, blind=RECENT_BLIND, min_after=3):
+    """For each account in ids: column where a change inside the last `blind` days most likely started."""
+    out = np.full(N_ACC, T.shape[1] - blind)
+    for i in ids:
+        W = T[i, -window:]
+        best, best_s = np.inf, window - blind
+        for s in range(window - blind, window - min_after + 1):
+            a, b = W[:s], W[s:]
+            if np.isfinite(a).sum() < 3 or np.isfinite(b).sum() < 1:
+                continue
+            cost = np.nansum(np.abs(a - np.nanmedian(a))) + np.nansum(np.abs(b - np.nanmedian(b)))
+            if cost < best:
+                best, best_s = cost, s
+        out[i] = T.shape[1] - window + best_s
+    return out
+
+
+def theil_sen_slope(x, block=7):
+    """Slope (per day) of the median of the pairwise slopes between weekly medians of x."""
+    n = len(x) // block
+    if n < 2:
+        return 0.0
+    W = x[len(x) - n * block:].reshape(n, block)
+    med = np.nanmedian(W, 1)
+    t = np.arange(n) * block
+    ok = np.isfinite(med)
+    t, med = t[ok], med[ok]
+    i, j = np.triu_indices(len(t), 1)
+    return float(np.median((med[j] - med[i]) / (t[j] - t[i]))) if len(i) else 0.0
+
+
+def mean_daily_rate(x):
+    """Mean of the daily rates of change (x_t - x_{t-1}) / x_{t-1} over the days with a positive previous balance."""
+    prev, diff = x[:-1], np.diff(x)
+    ok = np.isfinite(prev) & np.isfinite(diff) & (prev > 1.0)
+    return float(np.mean(diff[ok] / prev[ok])) if ok.any() else 0.0
+
+
+DAMPING = 0.98
+LAG = 14.5                  # days from the middle of the last 30 days to the cut
+
+
+def anomaly_options(o, grp):
+    """Every candidate forecast for the accounts of the anomaly groups at cut o, as (accounts, HORIZON) matrices."""
+    e = cut[o]
+    T = B[:, :e]
+    s = state_table(o)
+    last = T[:, -1]
+    rep = lambda v: np.repeat(fill(v, last)[:, None], HORIZON, 1)
+    h = np.arange(1, HORIZON + 1)
+
+    since_col = np.array([col_index.get(d, 0) if pd.notna(d) else 0 for d in s["last_change"]])
+    recent_ids = np.where(grp == "new level, last 30 days")[0]
+    recent_col = estimate_recent_start(T, recent_ids)
+
+    trend_lin = np.repeat(last[:, None], HORIZON, 1).astype(float)
+    trend_damp, trend_rate = trend_lin.copy(), trend_lin.copy()
+    lvl30 = fill(np.nanmedian(T[:, -30:], 1), last)
+    slopes = np.full(N_ACC, np.nan)
+    for i in np.where(grp == "steady trend")[0]:
+        start = col_index.get(s["trend_start"].iloc[i], e - 90) if pd.notna(s["trend_start"].iloc[i]) else e - 90
+        x = T[i, start:]
+        b = theil_sen_slope(x)
+        slopes[i] = b
+        k = h + LAG
+        trend_lin[i] = lvl30[i] + b * k
+        trend_damp[i] = lvl30[i] + b * DAMPING * (1 - DAMPING ** k) / (1 - DAMPING)
+        trend_rate[i] = last[i] * (1 + mean_daily_rate(x)) ** h
+
+    opts = {
+        "last balance": rep(last), "zero": np.zeros((N_ACC, HORIZON)),
+        "median of last 7 days": rep(np.nanmedian(T[:, -7:], 1)),
+        "median of last 30 days": rep(lvl30),
+        "median since the change": rep(median_since(T, since_col)),
+        "median since the estimated day": rep(median_since(T, recent_col)),
+        "weighted median since the change": rep(median_since(T, since_col, weighted=True)),
+        "weighted median since the estimated day": rep(median_since(T, recent_col, weighted=True)),
+        "linear trend": trend_lin, "damped trend": trend_damp, "compounded daily rate": trend_rate,
+    }
+    return opts, {"recent_col": recent_col, "slope": slopes}
+
+
+KEEP_NEAR = ", near-zero accounts keep their segment"
+GROUP_OPTIONS = {
+    "drained and stopped": ["last balance", "zero"],
+    "new level, 30 days or more": ["median since the change", "median of last 30 days",
+                                   "weighted median since the change", "median since the change" + KEEP_NEAR],
+    "new level, last 30 days": ["median since the estimated day", "median of last 7 days", "median of last 30 days",
+                                "weighted median since the estimated day",
+                                "median since the estimated day" + KEEP_NEAR],
+    "steady trend": ["linear trend", "damped trend", "last balance", "median of last 30 days",
+                     "compounded daily rate"],
+}
+DEFAULT = {g: opts[0] for g, opts in GROUP_OPTIONS.items()}      # chosen before looking at the results
+
+
+# %% [markdown]
+# #### The pipelines we compare
+#
+# We score these versions of the whole pipeline on every account of the four tuning folds, with the last balance and
+# the median of the last 30 days as references:
+#
+# - Sprint 2: the rebuilt pipeline of section 3, with the 20% flag;
+# - Sprint 1 rule, no 20% flag: the same strategies, segments by the Sprint 1 rule; it shows what dropping the flag
+#   does on its own;
+# - no 20% flag, drained accounts on last balance: the previous version with the one anomaly forecast we adopt (below),
+#   and its versions without one or both guards, which review the two guards of Sprint 2;
+# - T3 (anomaly groups): the anomaly groups with their default forecasts, and the Sprint 1 rule without the flag for
+#   the rest; the gate of the near-zero profile is tuned on the near-zero accounts with no recent change; and its
+#   versions without one or both guards.
+#
+# For the anomaly groups we also keep every alternative forecast, and "normal segment" stands for the forecast the
+# account would get from the Sprint 1 rule without the flag, as if nothing had happened to it.
+
+# %%
+PIPE_S2 = "Sprint 2"
+PIPE_S1 = "Sprint 1 rule, no 20% flag"
+PIPE_T3 = "T3 (anomaly groups)"
+PIPE_ADOPTED = "no 20% flag, drained accounts on last balance"
+GUARD_VARIANTS = {"T3 without guards": (False, False), "T3, range guard only": (True, False),
+                  "T3, level-shift guard only": (False, True)}
+ADOPTED_GUARD_VARIANTS = {"adopted, without guards": (False, False), "adopted, range guard only": (True, False),
+                          "adopted, level-shift guard only": (False, True)}
+
+fc, opt_fc, extras = {}, {}, {}
+for o in TUNING:
+    e = cut[o]
+    grp, base = groups[o]
+    no_change = ~np.isin(grp, SPECIAL)
+    nz = base == "near-zero / overdraft"
+    drained = grp == "drained and stopped"
+    F_s1 = pipeline(o, base, GUARDS_ON)
+    opts, extras[o] = anomaly_options(o, grp)
+    opts["normal segment"] = F_s1
+    for name in ("median since the change", "median since the estimated day"):
+        opts[name + KEEP_NEAR] = np.where(nz[:, None], F_s1, opts[name])
+    opt_fc[o] = opts
+
+    def t3(guard):
+        F = pipeline(o, base, guard, near=near_forecast(e, nz & no_change, guard))
+        for g_name, name in DEFAULT.items():
+            m = grp == g_name
+            F[m] = opts[name][m]
+        return F
+
+    fc[o] = {"naive (last value)": naive[o], "median of last 30 days": opts["median of last 30 days"],
+             PIPE_S2: REFERENCES["Sprint 2 pipeline"][o], PIPE_S1: F_s1,
+             PIPE_ADOPTED: pipeline(o, base, GUARDS_ON, drained=drained),
+             **{name: pipeline(o, base, gd, drained=drained) for name, gd in ADOPTED_GUARD_VARIANTS.items()},
+             PIPE_T3: t3(GUARDS_ON), **{name: t3(gd) for name, gd in GUARD_VARIANTS.items()}}
+    print(f"{fold_name(o)}: pipelines assembled ({time.time() - t_start:.0f}s)")
+
+SYSTEMS = list(fc[TUNING[0]])
+sums = {name: {o: account_sums(actual[o], fc[o][name]) for o in TUNING} for name in SYSTEMS}
+
+# %% [markdown]
+# #### Which forecast for each anomaly group?
+#
+# Before looking at the whole pipeline we score each anomaly group on its own: every candidate forecast against what
+# Sprint 2 gave the same accounts. The groups are small, so these numbers move a lot from fold to fold and the
+# intervals are wide; we read them as a direction, not as a verdict. The table gives the mean over the four tuning
+# folds and the mean number of accounts per fold.
+
+# %%
+grp_rows, grp_cmp_rows = [], []
+for g, names in GROUP_OPTIONS.items():
+    masks = {o: groups[o][0] == g for o in TUNING}
+    n_acc = np.mean([masks[o].sum() for o in TUNING])
+    if n_acc == 0:
+        continue
+    cands = names + ["normal segment"]
+    for name in cands + [PIPE_S2]:
+        for o in TUNING:
+            m = masks[o]
+            if not m.any():
+                continue
+            F = fc[o][PIPE_S2] if name == PIPE_S2 else opt_fc[o][name]
+            grp_rows.append({"group": g, "forecast": name, "fold": fold_name(o), "accounts": int(m.sum()),
+                             **evaluate(actual[o][m], F[m], naive[o][m])})
+    s2_sums = {o: sums[PIPE_S2][o] for o in TUNING}
+    for name in cands:
+        c_sums = {o: account_sums(actual[o], opt_fc[o][name]) for o in TUNING}
+        comp, wins, nf = compare(c_sums, s2_sums, masks)
+        grp_cmp_rows.append({"group": g, "forecast": name, "default": name == DEFAULT[g],
+                             "accounts per fold": n_acc, "folds won (of 4)": wins,
+                             "official MAPE difference (p.p.)": comp.loc["MAPE (official)", "difference"],
+                             "ci95 low": comp.loc["MAPE (official)", "ci95 low"],
+                             "ci95 high": comp.loc["MAPE (official)", "ci95 high"],
+                             "median per-account difference (p.p.)": comp.loc["median per-account MAPE", "difference"],
+                             "MAE difference (EUR)": comp.loc["MAE (EUR)", "difference"],
+                             "MAE ci95 low": comp.loc["MAE (EUR)", "ci95 low"],
+                             "MAE ci95 high": comp.loc["MAE (EUR)", "ci95 high"]})
+grp_res = pd.DataFrame(grp_rows)
+grp_summary = grp_res.groupby(["group", "forecast"], sort=False)[["accounts"] + METRICS].mean()
+grp_cmp = pd.DataFrame(grp_cmp_rows).set_index(["group", "forecast"])
+display(grp_summary.round(1))
+print("Against the Sprint 2 forecast of the same accounts (candidate minus Sprint 2; negative is better):")
+display(grp_cmp.round(2))
+save_result(grp_res, "03_s4_anomaly_group_forecasts_by_fold", "Per anomaly group, forecast and tuning fold: all "
+            "measures on the accounts of the group", index=False)
+save_result(grp_summary, "03_s4_anomaly_group_forecasts", "Per anomaly group and forecast: mean over the four tuning "
+            "folds, with the Sprint 2 forecast of the same accounts")
+save_result(grp_cmp, "03_s4_anomaly_group_forecasts_bootstrap", "Per anomaly group and forecast: paired difference "
+            "against Sprint 2 on the same accounts, 95% bootstrap interval and folds won")
+
+# %% [markdown]
+# For the accounts whose change happened in the last 30 days, we also check how far the estimated day of the change
+# is from the cut, and we plot a few of them at the last tuning cut with the forecasts of their group; the trend
+# accounts are plotted the same way.
+
+# %%
+o_plot = TUNING[-1]
+e_plot = cut[o_plot]
+grp_plot = groups[o_plot][0]
+rec_ids = np.where(grp_plot == "new level, last 30 days")[0]
+if len(rec_ids):
+    days_back = e_plot - extras[o_plot]["recent_col"][rec_ids]
+    print(f"Estimated start of the recent change, days before the cut ({fold_name(o_plot)}): "
+          f"median {np.median(days_back):.0f}, quartiles {np.percentile(days_back, 25):.0f}–"
+          f"{np.percentile(days_back, 75):.0f}")
+
+
+def plot_group(g, names, max_plots=6):
+    ids = np.where(grp_plot == g)[0][:max_plots]
+    if not len(ids):
+        return
+    fig, axes = plt.subplots(len(ids), 1, figsize=(13, 2.6 * len(ids)))
+    dates_hist = bal.columns[e_plot - 120:e_plot]
+    dates_fut = bal.columns[e_plot:e_plot + HORIZON]
+    for ax, i in zip(np.atleast_1d(axes), ids):
+        ax.plot(dates_hist, B[i, e_plot - 120:e_plot], color="tab:blue", lw=0.9, label="history")
+        ax.plot(dates_fut, actual[o_plot][i], color="black", lw=0.9, label="actual")
+        for name in names:
+            ax.plot(dates_fut, opt_fc[o_plot][name][i], lw=1.4, label=name)
+        ax.plot(dates_fut, fc[o_plot][PIPE_S2][i], lw=1.0, ls="--", color="grey", label=PIPE_S2)
+        if g == "new level, last 30 days":
+            ax.axvline(bal.columns[extras[o_plot]["recent_col"][i]], color="tab:red", lw=0.8)
+        ax.set_title(f"Account {bal.index[i]} · {g}", fontsize=10, loc="left")
+    np.atleast_1d(axes)[0].legend(fontsize=8, ncol=4, loc="upper left")
+    plt.tight_layout()
+    plt.show()
+
+
+plot_group("steady trend", GROUP_OPTIONS["steady trend"])
+plot_group("new level, last 30 days", GROUP_OPTIONS["new level, last 30 days"])
+
+# %% [markdown]
+# #### What we take from the anomaly groups
+#
+# On the official MAPE, no new forecast beats what Sprint 2 already gave the same accounts, with one exception. The
+# reason is the asymmetry of the measure: on a balance of €10, forecasting €0 costs 91% and forecasting €1,000 costs
+# 9,000%. Many accounts on a new level live near zero, and a median of their recent balances lands above the actual
+# balance on enough days to dominate the score. The models of Sprint 2 (ARIMA for the stable accounts, LightGBM for the
+# volatile ones) already follow the most recent balances, so they adapt to a change of level on their own; a median
+# since the change adds little that they do not already see.
+#
+# We take two decisions from this comparison.
+#
+# - Drained and stopped accounts get the last balance. Their official MAPE falls from 41% (Sprint 2) to 1.8%, and
+#   the mean error from about €3,100 to €140. The group has only three cases over the four tuning folds, so no
+#   bootstrap can support the choice; we adopt it because it is the natural forecast for an account that no longer
+#   moves, and we say that the evidence is thin.
+# - The forecasts based on medians are kept as the alternative for an evaluation in euros. In both new-level groups
+#   most of them lower the mean absolute error against Sprint 2, by about €1,300 to €5,000 per account and day, with
+#   wide intervals. The clearest
+#   case is the median since the estimated day of the change for the accounts whose change happened in the last
+#   30 days, with the near-zero accounts left on their own strategy: −€2,051, with a 95% interval below zero. It costs
+#   22 points of official MAPE, so it does not enter the pipeline while the official measure is the MAPE. If the final
+#   evaluation turns out to be in euros (the open question of the €224 reference), it is the first candidate to test.
+#
+# The trend forecasts all lose to the ARIMA of Sprint 2, including the damped trend (16.1% against 11.5%). The
+# compounded daily rate, which reads the trend as a percentage, explodes on accounts with small balances (19,295%) and
+# is rejected.
+
+
+# %% [markdown]
+# #### The whole pipeline: does the new segmentation forecast better?
+#
+# We now score every version on all accounts, fold by fold, with and without the account that contributes most to the
+# error of each fold, and apply rule 12 against Sprint 2.
+
+# %%
+all_rows = []
+for o in TUNING:
+    for name in SYSTEMS:
+        all_rows.append({"fold": fold_name(o), "system": name, "version": "all accounts",
+                         **evaluate(actual[o], fc[o][name], naive[o])})
+        all_rows.append({"fold": fold_name(o), "system": name, "version": "without the largest contributor",
+                         **metrics_without_top(actual[o], fc[o][name], naive[o])})
+overall = pd.DataFrame(all_rows)
+for v in ("all accounts", "without the largest contributor"):
+    print(f"\n=== {v} (mean over the four tuning folds) ===")
+    display(overall[overall.version == v].groupby("system", sort=False)[METRICS].mean().round(1))
+print("\n=== official MAPE by fold, all accounts ===")
+display(overall[overall.version == "all accounts"].pivot(index="fold", columns="system", values="MAPE (official)")
+        [SYSTEMS].round(1))
+save_result(overall, "03_s4_anomaly_pipeline_by_fold", "Whole pipeline (Sprint 2, Sprint 1 rule without the flag, T3 "
+            "and its guard variants, baselines) on all accounts, by tuning fold, with and without the largest "
+            "contributor", index=False)
+
+# %%
+verdict_rows, boot_rows = [], []
+for name in [PIPE_S1, PIPE_ADOPTED, "adopted, range guard only", PIPE_T3, *GUARD_VARIANTS]:
+    comp, wins, nf = compare(sums[name], sums[PIPE_S2])
+    verdict_rows.append({"system": name, "folds won (of 4)": wins, "accepted by rule 12": rule12(comp, wins, nf),
+                         "accepted (with the interval)": rule12(comp, wins, nf, use_interval=True),
+                         **{f"{m}: difference": comp.loc[m, "difference"] for m in BOOT_METRICS}})
+    boot_rows.append(comp.assign(system=name).reset_index(names="measure"))
+verdict = pd.DataFrame(verdict_rows).set_index("system")
+boot = pd.concat(boot_rows, ignore_index=True)[["system", "measure", "difference", "ci95 low", "ci95 high"]]
+print("Against Sprint 2 (candidate minus Sprint 2, mean over the four tuning folds; negative is better):")
+display(verdict.round(2))
+display(boot.round(2))
+save_result(verdict, "03_s4_anomaly_pipeline_decision", "Rule 12 against the Sprint 2 pipeline: differences, folds "
+            "won and verdict for each new version")
+save_result(boot, "03_s4_anomaly_pipeline_bootstrap", "Paired bootstrap of each new version against Sprint 2: "
+            "difference and 95% interval by measure", index=False)
+
+# %% [markdown]
+# #### The two guards of Sprint 2
+#
+# Sprint 2 protects the profile forecast of the near-zero accounts with two hand-made rules. The recent-range guard
+# keeps every forecast inside the lowest and highest balance of the last 30 days. The level-shift guard forecasts zero
+# for an account whose median of the last 7 days is below one fifth or above five times its median of the last year.
+# Both were chosen on the same folds where they were scored, like the 20% flag.
+#
+# Inside the T3 pipeline, switching the guards off, or keeping only one of them, moved the official MAPE and the
+# median per-account MAPE by less than half a point. That pipeline is not the one we keep, so we repeat the test on the
+# version we adopt (no 20% flag, drained accounts on the last balance). Here the change under test is removing a guard,
+# so each version without one or both guards is the candidate and the adopted version with both guards is the
+# reference: a negative difference means the pipeline does better without them.
+
+# %%
+guard_rows, guard_boot_rows = [], []
+for name in ADOPTED_GUARD_VARIANTS:
+    comp, wins, nf = compare(sums[name], sums[PIPE_ADOPTED])
+    guard_rows.append({"system": name, "folds won (of 4)": wins, "accepted by rule 12": rule12(comp, wins, nf),
+                         "accepted (with the interval)": rule12(comp, wins, nf, use_interval=True),
+                       **{f"{m}: difference": comp.loc[m, "difference"] for m in BOOT_METRICS}})
+    guard_boot_rows.append(comp.assign(system=name).reset_index(names="measure"))
+guard_verdict = pd.DataFrame(guard_rows).set_index("system")
+guard_boot = pd.concat(guard_boot_rows, ignore_index=True)[["system", "measure", "difference", "ci95 low", "ci95 high"]]
+print("Removing guards from the adopted version (candidate minus adopted with both guards; negative is better):")
+display(guard_verdict.round(2))
+display(guard_boot.round(2))
+save_result(guard_verdict, "03_s4_guards_decision", "Rule 12 for removing the Sprint 2 guards from the adopted "
+            "pipeline: differences against the version with both guards, folds won and verdict")
+save_result(guard_boot, "03_s4_guards_bootstrap", "Paired bootstrap of the adopted pipeline without one or both guards "
+            "against the version with both guards: difference and 95% interval by measure", index=False)
+
+# %% [markdown]
+# Every difference is below half a point of MAPE: the guards change few forecasts. They do not do the same job,
+# though.
+#
+# The recent-range guard does a small but real job. Without it (level-shift guard only) the pipeline is worse on
+# every measure and does not win in any fold, and on balances of at least €100 (+0.25 points, 95% interval +0.02 to +0.69)
+# and in euros (+€0.67, +€0.09 to +€1.74) the loss is outside what luck would give. We keep it.
+#
+# The level-shift guard does not help. Without it (range guard only) the pipeline is slightly better on every
+# measure and in three of the four folds: −0.10 points of official MAPE (−0.28 to +0.07), −0.32 points on the median
+# account, −0.15 points on balances of at least €100 (−0.29 to −0.02) and −€0.89 of mean error (−€1.54 to −€0.33).
+# It passes rule 12; only the stricter version that also asks for the 95% interval of the official MAPE to lie below
+# zero would reject it, because that interval still touches zero. It is a hand-made rule, chosen on the folds where it
+# was scored, that brings no measurable gain, so we drop the level-shift guard and keep the simpler pipeline.
+#
+# The version this part hands on to the final pipeline is therefore the Sprint 1 rule without the 20% flag, the
+# last balance for the drained and stopped accounts, and the recent-range guard alone ("adopted, range guard only").
+
+
+# %% [markdown]
+# #### Where does the difference come from?
+#
+# A better score can come from forecasting the same accounts better, or from moving accounts to a group where they are
+# easier to score. We split the difference in the official MAPE between T3 and Sprint 2 into the part due to the
+# accounts that changed group and the part due to those that did not, and within the first, by new group. The two
+# parts add up to the total difference of the fold.
+
+# %%
+dec_rows = []
+for o in TUNING:
+    grp = groups[o][0]
+    changed = grp != seg_s2[o]
+    a_t3, a_s2, n = sums[PIPE_T3][o]["ape"], sums[PIPE_S2][o]["ape"], sums[PIPE_S2][o]["n"].sum()
+    contrib = 100 * (a_t3 - a_s2) / n
+    row = {"fold": fold_name(o), "total difference (p.p.)": contrib.sum(),
+           "accounts that kept their group": contrib[~changed].sum(),
+           "accounts that changed group": contrib[changed].sum()}
+    for g in GROUP_ORDER:
+        m = changed & (grp == g)
+        if m.any():
+            row[f"changed, now {g}"] = contrib[m].sum()
+    dec_rows.append(row)
+decomp = pd.DataFrame(dec_rows).set_index("fold").fillna(0)
+decomp.loc["mean"] = decomp.mean()
+display(decomp.round(2))
+save_result(decomp, "03_s4_anomaly_pipeline_decomposition", "Official MAPE difference T3 minus Sprint 2 (p.p.), split "
+            "into accounts that kept and changed group, by fold")
+
+# %% [markdown]
+# Dropping the 20% flag costs most in the first fold, so we look at which accounts carry that cost. For each account
+# that the flag sent to the near-zero group and that is now stable, we compute its share of the difference in official
+# MAPE between the version we hand on and Sprint 2, and plot the account that weighs most in the first fold.
+
+# %%
+FINAL = "adopted, range guard only"
+blame_rows = []
+for o in TUNING:
+    grp, base = groups[o]
+    m = (seg_s2[o] == "near-zero / overdraft") & (grp == "stable positive")
+    n = sums[PIPE_S2][o]["n"].sum()
+    contrib = 100 * (sums[FINAL][o]["ape"] - sums[PIPE_S2][o]["ape"]) / n
+    for i in np.where(m)[0]:
+        blame_rows.append({"fold": fold_name(o), "account": bal.index[i], "contribution (p.p.)": contrib[i],
+                           "mean actual (EUR)": np.nanmean(actual[o][i]),
+                           "mean forecast, Sprint 2 (EUR)": np.nanmean(fc[o][PIPE_S2][i]),
+                           "mean forecast, adopted (EUR)": np.nanmean(fc[o][FINAL][i]),
+                           "lowest actual (EUR)": np.nanmin(actual[o][i])})
+blame = pd.DataFrame(blame_rows).sort_values("contribution (p.p.)", ascending=False)
+print("Total contribution of these accounts by fold (p.p.):")
+display(blame.groupby("fold")["contribution (p.p.)"].sum().round(2))
+print("Accounts that weigh most:")
+display(blame.head(8).round(2))
+save_result(blame, "03_s4_rule20_flagged_contribution", "Accounts flagged by the 20% rule and now stable: share of the "
+            "official MAPE difference between the adopted pipeline and Sprint 2, by fold", index=False)
+
+o_b = TUNING[0]
+top = blame[blame.fold == fold_name(o_b)].iloc[0]
+i, e = bal.index.get_loc(top.account), cut[o_b]
+fig, ax = plt.subplots(figsize=(12, 3.2))
+ax.plot(bal.columns[e - 365:e], B[i, e - 365:e], lw=0.8, color="tab:blue", label="last year (history)")
+ax.plot(bal.columns[e:e + HORIZON], actual[o_b][i], lw=1.0, color="black", label="actual")
+ax.plot(bal.columns[e:e + HORIZON], fc[o_b][PIPE_S2][i], lw=1.2, ls="--", color="tab:orange",
+        label="Sprint 2 (near-zero strategy)")
+ax.plot(bal.columns[e:e + HORIZON], fc[o_b][FINAL][i], lw=1.2, color="tab:green", label="adopted (ARIMA, stable)")
+ax.axvline(bal.columns[e], color="grey", lw=0.6)
+ax.set_title(f"Account {top.account}, fold {fold_name(o_b)}: {top['contribution (p.p.)']:.1f} p.p. of official MAPE",
+             fontsize=9, loc="left")
+ax.legend(fontsize=7, ncol=4, loc="upper left")
+plt.tight_layout()
+fig.savefig(FIGURES_DIR / "03_s4_rule20_costliest_account.png", dpi=110)
+plt.show()
+
+
+# %% [markdown]
+# #### What we take from 4.3
+#
+#
+# We asked whether the 20% rule of Sprint 2 could be replaced by groups built on what happened to each account. About
+# one account in four changes group against Sprint 2, and only one in four of the accounts that the 20% rule flagged
+# shows up as an anomaly in the account states: the rest are ordinary salary accounts that touched the threshold once.
+#
+# Giving the anomaly groups forecasts of their own does not lower the official MAPE. With the defaults we fixed before
+# looking at the results, the whole pipeline is 265 points worse than Sprint 2 (95% interval +55 to +621) and loses in
+# all four tuning folds. Almost all of the loss comes from the accounts whose level changed in the last 30 days: a median
+# of their recent balances lands above the actual balance of accounts that have just fallen close to zero, and the
+# official MAPE punishes that heavily. The models of Sprint 2 already follow the latest balances, so they adapt to a
+# change of level on their own. In euros the medians do better, and we keep them as the first alternative if the final
+# evaluation turns out to be in euros.
+#
+# We hand on to the final pipeline the Sprint 1 rule without the 20% flag, the last balance for the drained and stopped
+# accounts (three cases only, chosen on logic rather than on evidence) and the recent-range guard alone, without the
+# level-shift guard. Against Sprint 2 it changes the official MAPE by +1.5 points (−0.8 to +4.7), the median
+# per-account MAPE by −1.7 points (−3.1 to +0.4) and the mean absolute error by −€31 (−€69 to −€1), and it wins in three
+# of the four tuning folds. Strictly it does not pass rule 12, because its mean official MAPE is slightly higher. We
+# keep it because the two versions cannot be told apart on the MAPE, it is simpler, and it no longer carries two rules
+# that were tuned on the folds where they were scored.
+#
+# The cost is known and concentrated. Accounts that drain slowly towards zero over many months, such as accounts 204
+# and 349, lose the protection that the 20% rule gave them by accident; account 204 alone explains 4.3 of the 5.0
+# points lost in the first fold. The change-point detector looks for steps, not ramps, so it does not catch them either.
+# A detector of slow drains is left for later work.
+#
+# Two notes for the other tasks. The anomaly groups are the list of unusual accounts for the final evaluation by group
+# (T19). And levels computed since the last change (T4) should be expected to struggle on the official MAPE for the
+# same reason as the medians here.
+
+# %% [markdown]
+# The decisions of this part change the adopted pipeline of section 3. The drained and stopped accounts get their last
+# balance from here on, so we mark them and score the adopted pipeline again; the comparisons of the next sections use
+# this version. We also write the four decisions into the decision table.
+
+# %%
+for o in TUNING:
+    drained_by_fold[o] = groups[o][0] == "drained and stopped"
+REFERENCES["adopted pipeline"] = {o: adopted_pipeline(o) for o in TUNING}
+ref_sums["adopted pipeline"] = {o: account_sums(actual[o], REFERENCES["adopted pipeline"][o]) for o in TUNING}
+adopted_now = np.mean([evaluate(actual[o], REFERENCES["adopted pipeline"][o])["MAPE (official)"] for o in TUNING])
+print(f"Adopted pipeline with the drained and stopped accounts on their last balance: official MAPE {adopted_now:.2f}%")
+
+v = verdict.loc[PIPE_S1]
+record_decision("4.3", "T3", "Should the 20% flag of Sprint 2 stay?",
+                "Sprint 2 pipeline with the flag vs the same pipeline with the Sprint 1 rule alone",
+                "rule 12 against Sprint 2, plus the accounts the flag catches, checked by eye",
+                f"official MAPE {v['MAPE (official): difference']:+.2f} p.p., median per-account "
+                f"{v['median per-account MAPE: difference']:+.2f} p.p., MAE {v['MAE (EUR): difference']:+.1f} EUR; "
+                "the flagged accounts are mostly ordinary salary accounts",
+                "dropped: the two versions cannot be told apart and the flag was tuned on the scored folds")
+record_decision("4.3", "T3", "Should the anomaly groups get forecasts of their own?",
+                "medians since the change, weighted medians, linear and damped trend, compounded daily rate, "
+                "last balance, normal segment",
+                "rule 12 against Sprint 2, by group and for the whole pipeline",
+                f"whole pipeline {verdict.loc[PIPE_T3, 'MAPE (official): difference']:+.1f} p.p. of official MAPE; "
+                "medians over-forecast accounts that just fell near zero; lower error in euros",
+                "rejected on the MAPE; medians kept as the alternative for an evaluation in euros")
+record_decision("4.3", "T3", "How should drained and stopped accounts be forecast?",
+                "last balance, zero, normal segment, Sprint 2", "official MAPE and error in euros on the group",
+                "last balance 1.8% against 41.0% for Sprint 2, on three cases over the four folds",
+                "last balance, chosen on logic; too few cases for statistics")
+gv = guard_verdict.loc["adopted, range guard only"]
+record_decision("4.3", "T3", "Which guards of Sprint 2 should stay?",
+                "both guards, none, recent-range guard only, level-shift guard only",
+                "rule 12 for removing each guard from the adopted pipeline",
+                f"without the level-shift guard: official MAPE {gv['MAPE (official): difference']:+.2f} p.p., "
+                f"folds won {gv['folds won (of 4)']} of 4; without the range guard the pipeline gets worse",
+                "keep the recent-range guard, drop the level-shift guard")
+
+# %% [markdown]
+# ### 4.4 Should the models learn only from the current level? (T4)
+#
+# Several pieces of the pipeline look at a fixed window of the past, almost always the last year. When an account
+# changed level two months ago, that year mixes ten months of the old level with two of the new one. Here we cut the
+# history of each account at its last large change of level and let the same models learn from what came after it,
+# one piece at a time, against the adopted pipeline of 4.3.
+
+# %% [markdown]
+# #### Where does the current regime of each account begin?
+#
+# A change of level is large when the level after it differs from the level before it by at least three times the
+# account's normal movement. The level before and after are the medians of the 30 days on either side of the change.
+# The normal movement is how much the balance of that account usually moves: the larger of its usual distance from
+# its median of the year (the up and down of the salary cycle) and the usual change of its monthly median from one
+# month to the next. So "large" is relative to each account: a fall of €1,000 is large for an account that usually
+# moves €200 and nothing for one that moves €5,000, and the ordinary salary cycle never counts as a large change. This
+# is the same definition as in the section on drains and level changes. Smaller change points are left aside: on
+# series without any jump the detector still marks about 1.8 changes a year, and cutting the history at a false alarm
+# only takes data away from the model.
+#
+# The current regime begins at the last large change before the cut. The history used by a model starts there, but
+# never with fewer than 90 days (enough for the ARIMA and for three salary cycles) and never with more than the 365
+# days used so far. A large change in the last 30 days has no date yet (the detector cannot see it), so those accounts
+# get the minimum of 90 days. Accounts without a large change in the last year keep their 365 days, so nothing changes
+# for them.
+
+# %%
+MIN_REGIME_DAYS = 90
+
+
+def regime_start(o):
+    """Per account: first column of the current regime at cut o (between e - FIT_DAYS and e - MIN_REGIME_DAYS)."""
+    e = cut[o]
+    big = cps[(cps.cut == o) & (cps.units >= LARGE_UNITS)].groupby("account").change_point.max().reindex(bal.index)
+    col = np.array([col_index[d] if pd.notna(d) else 0 for d in big])
+    s = states[states.cut == o].set_index("account").reindex(bal.index)
+    recent = (s["state"] == "new level").to_numpy() & s["provisional"].fillna(False).astype(bool).to_numpy()
+    col = np.where(recent, e, col)                    # change in the blind spot: take the minimum history
+    return np.clip(col, e - FIT_DAYS, e - MIN_REGIME_DAYS)
+
+
+starts = {o: regime_start(o) for o in TUNING}
+hist_rows = []
+for o in TUNING:
+    days = cut[o] - starts[o]
+    for sname in ("near-zero / overdraft", "stable positive", "volatile positive"):
+        m = seg_s1[o] == sname
+        d = days[m]
+        hist_rows.append({"fold": fold_name(o), "segment": sname, "accounts": int(m.sum()),
+                          "history shortened": int((d < FIT_DAYS).sum()),
+                          "at the 90-day minimum": int((d == MIN_REGIME_DAYS).sum()),
+                          "median days of history (shortened only)": float(np.median(d[d < FIT_DAYS])) if (d < FIT_DAYS).any() else np.nan})
+history = pd.DataFrame(hist_rows)
+display(history)
+save_result(history, "03_s4_regime_history_length", "Per tuning fold and segment: accounts whose history is shortened "
+            "to the current regime (last large change, 90 to 365 days)", index=False)
+
+# %% [markdown]
+# #### First piece: the ARIMA of the stable accounts
+#
+# The ARIMA learns from the last 365 days the level, the short-term dynamics and, through its differencing, the
+# average drift of each account. When the account changed level during that year, the drift mixes the two regimes:
+# account 204, for instance, went into January 2022 with the slope of a whole year of slow decline. We fit the same
+# ARIMA on the current regime only and change nothing else in the pipeline.
+
+# %%
+arima_regime = {}
+for o in TUNING:
+    m = seg_s1[o] == "stable positive"
+    arima_regime[o] = arima_forecast(cut[o], m, start=starts[o])
+    print(f"{fold_name(o)}: ARIMA on the current regime done ({time.time() - t_start:.0f}s)")
+
+REF = "adopted pipeline (365 days of history)"
+CAND = "ARIMA on the current regime"
+actual = {o: B[:, cut[o]:cut[o] + HORIZON] for o in TUNING}
+fc4 = {o: {REF: REFERENCES["adopted pipeline"][o], CAND: adopted_pipeline(o, arima=arima_regime[o]),
+          "naive (last value)": np.repeat(B[:, cut[o] - 1:cut[o]], HORIZON, 1)} for o in TUNING}
+SYSTEMS4 = list(fc4[TUNING[0]])
+sums4 = {name: {o: account_sums(actual[o], fc4[o][name]) for o in TUNING} for name in SYSTEMS4}
+
+rows = []
+for o in TUNING:
+    st = seg_s1[o] == "stable positive"
+    short = st & (cut[o] - starts[o] < FIT_DAYS)
+    for name in SYSTEMS4:
+        for scope, m in (("all accounts", np.ones(N_ACC, bool)), ("stable accounts", st),
+                         ("stable, history shortened", short), ("stable, history unchanged", st & ~short)):
+            rows.append({"fold": fold_name(o), "system": name, "scope": scope, "accounts": int(m.sum()),
+                         **evaluate(actual[o][m], fc4[o][name][m], naive[o][m])})
+        rows.append({"fold": fold_name(o), "system": name, "scope": "all accounts, without the largest contributor",
+                     "accounts": N_ACC - 1, **metrics_without_top(actual[o], fc4[o][name], naive[o])})
+res = pd.DataFrame(rows)
+summary = res.groupby(["scope", "system"], sort=False)[["accounts"] + METRICS].mean()
+display(summary.round(1))
+print("Official MAPE by fold, all accounts:")
+display(res[res.scope == "all accounts"].pivot(index="fold", columns="system", values="MAPE (official)").round(1))
+save_result(res, "03_s4_regime_arima_by_fold", "ARIMA on the current regime against the adopted pipeline: all measures "
+            "by tuning fold, on all accounts and on the stable accounts with and without a shortened history",
+            index=False)
+
+# %% [markdown]
+# Rule 12 compares the candidate with the reference on all accounts. We report the bootstrap interval of every
+# difference, but the verdict below does not depend on it: a change is accepted when it lowers the official MAPE,
+# does not raise the median per-account MAPE or the MAPE on balances of at least €100, and wins in at least three of
+# the four tuning folds. The verdict with the interval condition is shown next to it.
+
+# %%
+comp, wins, nf = compare(sums4[CAND], sums4[REF])
+stable_masks = {o: seg_s1[o] == "stable positive" for o in TUNING}
+comp_st, wins_st, _ = compare(sums4[CAND], sums4[REF], stable_masks)
+verdict = pd.DataFrame([{"scope": "all accounts", "folds won (of 4)": wins,
+                         "accepted (rule 12 without the interval)": rule12(comp, wins, nf),
+                         "accepted (rule 12 with the interval)": rule12(comp, wins, nf, use_interval=True)},
+                        {"scope": "stable accounts only", "folds won (of 4)": wins_st,
+                         "accepted (rule 12 without the interval)": rule12(comp_st, wins_st, nf),
+                         "accepted (rule 12 with the interval)": rule12(comp_st, wins_st, nf, use_interval=True)}]).set_index("scope")
+print("Candidate minus reference (negative is better), mean over the four tuning folds:")
+display(comp.round(2))
+print("Stable accounts only:")
+display(comp_st.round(2))
+display(verdict)
+save_result(pd.concat([comp.assign(scope="all accounts"), comp_st.assign(scope="stable accounts")])
+            .reset_index(names="measure"), "03_s4_regime_arima_bootstrap",
+            "ARIMA on the current regime minus the adopted pipeline: difference and 95% bootstrap interval by measure",
+            index=False)
+save_result(verdict, "03_s4_regime_arima_decision", "Rule 12 for the ARIMA on the current regime, with and without the "
+            "bootstrap interval condition")
+
+# %% [markdown]
+# To see what the shorter history does in practice we plot, for the stable accounts whose history was shortened, the
+# three that gain most and the three that lose most from it, pooling the four tuning folds.
+
+# %%
+gain_rows = []
+for o in TUNING:
+    st = seg_s1[o] == "stable positive"
+    short = st & (cut[o] - starts[o] < FIT_DAYS)
+    n = sums4[REF][o]["n"].sum()
+    contrib = 100 * (sums4[CAND][o]["ape"] - sums4[REF][o]["ape"]) / n
+    for i in np.where(short)[0]:
+        gain_rows.append({"fold": fold_name(o), "o": o, "i": i, "account": bal.index[i],
+                          "days of history": int(cut[o] - starts[o][i]), "contribution (p.p.)": contrib[i]})
+gains = pd.DataFrame(gain_rows).sort_values("contribution (p.p.)")
+display(gains.drop(columns=["o", "i"]).head(5).round(2))
+display(gains.drop(columns=["o", "i"]).tail(5).round(2))
+save_result(gains.drop(columns=["o", "i"]), "03_s4_regime_arima_per_account", "Stable accounts with a shortened "
+            "history: share of the official MAPE difference (candidate minus reference) by fold", index=False)
+
+pick = pd.concat([gains.head(3), gains.tail(3)])
+if len(pick):
+    fig, axes = plt.subplots(len(pick), 1, figsize=(12, 2.5 * len(pick)), squeeze=False)
+    for ax, r in zip(axes[:, 0], pick.itertuples()):
+        e = cut[r.o]
+        ax.plot(bal.columns[e - 365:e], B[r.i, e - 365:e], lw=0.8, color="tab:blue", label="last year (history)")
+        ax.axvspan(bal.columns[starts[r.o][r.i]], bal.columns[e - 1], color="tab:green", alpha=0.08,
+                   label="current regime")
+        ax.plot(bal.columns[e:e + HORIZON], actual[r.o][r.i], lw=1.0, color="black", label="actual")
+        ax.plot(bal.columns[e:e + HORIZON], fc4[r.o][REF][r.i], lw=1.2, ls="--", color="tab:orange",
+                label="ARIMA on 365 days")
+        ax.plot(bal.columns[e:e + HORIZON], fc4[r.o][CAND][r.i], lw=1.2, color="tab:green",
+                label="ARIMA on the current regime")
+        ax.set_title(f"Account {r.account}, fold {r.fold}: {r[6]:+.2f} p.p. of official MAPE "
+                     f"({r[5]} days of history)", fontsize=9, loc="left")
+    axes[0, 0].legend(fontsize=7, ncol=5, loc="upper left")
+    plt.tight_layout()
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIGURES_DIR / "03_s4_regime_arima_examples.png", dpi=110)
+    plt.show()
+
+# %% [markdown]
+# The ARIMA on the current regime does not help. Over the four tuning folds it changes the official MAPE by +0.06
+# points (95% interval −0.16 to +0.28), the median per-account MAPE by +0.35 points and the mean absolute error by
+# +€108 (−€2 to +€314), and it wins in one fold out of four, so rule 12 rejects it with or without the interval
+# condition. About 39 of the 137 stable accounts of each fold get a shorter history; of their 158 cases over the four
+# folds, 49 improve, 51 get worse and 58 do not change at all. The plots show why. With a year of history the ARIMA
+# learns that the balance returns towards its usual level after a salary peak; with 90 to 170 days it more often
+# treats the series as a random walk and repeats the last balance. That loses when the last day is a peak (account
+# 248) and wins when the account has just fallen and comes back (account 137), and the two cancel. Account 204, whose
+# slow drain hurt the pipeline in January 2022, is not affected: it had no large change in the year before the cut.
+# With no gain to confirm, we did not run the sensitivity to the size of a large change (2 or 4 units instead of 3)
+# or to the minimum history (60 or 120 days instead of 90).
+
+# %% [markdown]
+# #### Second piece: the calendar profile of the near-zero accounts
+#
+# The near-zero accounts are forecast with a calendar profile: for each day ahead, the MAPE-weighted median of the
+# balances on the same days of the month (within two days) over the last 365 days, kept only when the sign of past
+# balances agrees often enough. This is where most of the official MAPE comes from, and where the most accounts get a
+# shorter history. We now build the profile only from the current regime of each account, with the same limits of 90
+# and 365 days, and change nothing else. The gate and the per-account choice are tuned as before, on the two windows
+# before the cut, with the profile built the same way.
+
+# %%
+CAND_P = "profile on the current regime"
+for o in TUNING:
+    nz = seg_s1[o] == "near-zero / overdraft"
+    regime_profile = lambda end, st=starts[o]: profile_parts(end, start=st)
+    fc4[o][CAND_P] = adopted_pipeline(o, near=near_forecast(cut[o], nz, ADOPTED_GUARDS, profile=regime_profile))
+    print(f"{fold_name(o)}: profile on the current regime done ({time.time() - t_start:.0f}s)")
+SYSTEMS4 = list(fc4[TUNING[0]])
+sums4[CAND_P] = {o: account_sums(actual[o], fc4[o][CAND_P]) for o in TUNING}
+
+rows_p = []
+for o in TUNING:
+    nz = seg_s1[o] == "near-zero / overdraft"
+    short = nz & (cut[o] - starts[o] < FIT_DAYS)
+    for name in (REF, CAND_P):
+        for scope, m in (("all accounts", np.ones(N_ACC, bool)), ("near-zero accounts", nz),
+                         ("near-zero, history shortened", short), ("near-zero, history unchanged", nz & ~short)):
+            rows_p.append({"fold": fold_name(o), "system": name, "scope": scope, "accounts": int(m.sum()),
+                           **evaluate(actual[o][m], fc4[o][name][m], naive[o][m])})
+        rows_p.append({"fold": fold_name(o), "system": name, "scope": "all accounts, without the largest contributor",
+                       "accounts": N_ACC - 1, **metrics_without_top(actual[o], fc4[o][name], naive[o])})
+res_p = pd.DataFrame(rows_p)
+display(res_p.groupby(["scope", "system"], sort=False)[["accounts"] + METRICS].mean().round(1))
+print("Official MAPE by fold, all accounts:")
+display(res_p[res_p.scope == "all accounts"].pivot(index="fold", columns="system", values="MAPE (official)").round(1))
+save_result(res_p, "03_s4_regime_profile_by_fold", "Calendar profile on the current regime against the adopted pipeline: "
+            "all measures by tuning fold, on all accounts and on the near-zero accounts with and without a shortened "
+            "history", index=False)
+
+comp_p, wins_p, nf = compare(sums4[CAND_P], sums4[REF])
+nz_masks = {o: seg_s1[o] == "near-zero / overdraft" for o in TUNING}
+comp_pn, wins_pn, _ = compare(sums4[CAND_P], sums4[REF], nz_masks)
+verdict_p = pd.DataFrame([{"scope": "all accounts", "folds won (of 4)": wins_p,
+                           "accepted (rule 12 without the interval)": rule12(comp_p, wins_p, nf),
+                           "accepted (rule 12 with the interval)": rule12(comp_p, wins_p, nf, use_interval=True)},
+                          {"scope": "near-zero accounts only", "folds won (of 4)": wins_pn,
+                           "accepted (rule 12 without the interval)": rule12(comp_pn, wins_pn, nf),
+                           "accepted (rule 12 with the interval)": rule12(comp_pn, wins_pn, nf, use_interval=True)}]).set_index("scope")
+print("Candidate minus reference (negative is better), mean over the four tuning folds:")
+display(comp_p.round(2))
+print("Near-zero accounts only:")
+display(comp_pn.round(2))
+display(verdict_p)
+save_result(pd.concat([comp_p.assign(scope="all accounts"), comp_pn.assign(scope="near-zero accounts")])
+            .reset_index(names="measure"), "03_s4_regime_profile_bootstrap",
+            "Calendar profile on the current regime minus the adopted pipeline: difference and 95% bootstrap interval "
+            "by measure", index=False)
+save_result(verdict_p, "03_s4_regime_profile_decision", "Rule 12 for the calendar profile on the current regime, with "
+            "and without the bootstrap interval condition")
+
+# %%
+gain_rows_p = []
+for o in TUNING:
+    nz = seg_s1[o] == "near-zero / overdraft"
+    short = nz & (cut[o] - starts[o] < FIT_DAYS)
+    n = sums4[REF][o]["n"].sum()
+    contrib = 100 * (sums4[CAND_P][o]["ape"] - sums4[REF][o]["ape"]) / n
+    for i in np.where(short)[0]:
+        gain_rows_p.append({"fold": fold_name(o), "o": o, "i": i, "account": bal.index[i],
+                            "days of history": int(cut[o] - starts[o][i]), "contribution (p.p.)": contrib[i]})
+gains_p = pd.DataFrame(gain_rows_p).sort_values("contribution (p.p.)")
+c = gains_p["contribution (p.p.)"]
+print(f"{len(gains_p)} near-zero cases with a shortened history: {(c < 0).sum()} improve, {(c > 0).sum()} get worse, "
+      f"{(c == 0).sum()} unchanged")
+display(gains_p.drop(columns=["o", "i"]).head(5).round(2))
+display(gains_p.drop(columns=["o", "i"]).tail(5).round(2))
+save_result(gains_p.drop(columns=["o", "i"]), "03_s4_regime_profile_per_account", "Near-zero accounts with a shortened "
+            "history: share of the official MAPE difference (candidate minus reference) by fold", index=False)
+
+pick = pd.concat([gains_p.head(3), gains_p.tail(3)])
+if len(pick):
+    fig, axes = plt.subplots(len(pick), 1, figsize=(12, 2.5 * len(pick)), squeeze=False)
+    for ax, r in zip(axes[:, 0], pick.itertuples()):
+        e = cut[r.o]
+        ax.plot(bal.columns[e - 365:e], B[r.i, e - 365:e], lw=0.8, color="tab:blue", label="last year (history)")
+        ax.axvspan(bal.columns[starts[r.o][r.i]], bal.columns[e - 1], color="tab:green", alpha=0.08,
+                   label="current regime")
+        ax.plot(bal.columns[e:e + HORIZON], actual[r.o][r.i], lw=1.0, color="black", label="actual")
+        ax.plot(bal.columns[e:e + HORIZON], fc4[r.o][REF][r.i], lw=1.2, ls="--", color="tab:orange",
+                label="profile on 365 days")
+        ax.plot(bal.columns[e:e + HORIZON], fc4[r.o][CAND_P][r.i], lw=1.2, color="tab:green",
+                label="profile on the current regime")
+        ax.set_title(f"Account {r.account}, fold {r.fold}: {r[6]:+.2f} p.p. of official MAPE "
+                     f"({r[5]} days of history)", fontsize=9, loc="left")
+    axes[0, 0].legend(fontsize=7, ncol=5, loc="upper left")
+    plt.tight_layout()
+    fig.savefig(FIGURES_DIR / "03_s4_regime_profile_examples.png", dpi=110)
+    plt.show()
+
+# %% [markdown]
+# The profile on the current regime does a little better on average, on every measure: over the four tuning folds
+# it changes the official MAPE by −0.51 points (95% interval −2.68 to +1.22), the median per-account MAPE by −0.35
+# points, the MAPE on balances of at least €100 by −0.66 points (−1.66 to −0.10) and the mean absolute error by
+# −€12 (−€41 to −€0.3). On the near-zero accounts whose history was shortened (about 78 of 202 in each fold) the
+# official MAPE falls from 140% to 132%. It wins in only two of the four folds, though, so rule 12 rejects it with or
+# without the interval condition.
+#
+# The gain on the official MAPE is fragile. One account (402) contributes −3.0 points in the October fold, more than
+# the whole mean gain; without it the official MAPE would turn into a small loss. The plots show that the largest
+# gains do not come from a better profile but from a different per-account choice: with the shorter history, accounts
+# 402 and 442 moved from the last balance to zero or a lower profile just before they emptied. The largest losses come
+# from a 90-day profile that repeats a recent peak in the next month (accounts 316 and 21). And some near-zero accounts
+# whose history did not change get slightly worse (104.6% to 107.2%), because the gate of the profile is tuned on all
+# near-zero accounts together, so changing the profile of some moves the gate for all.
+#
+# We do not adopt it. We keep it as the first candidate to test again if the final evaluation is in euros, where the
+# gain is outside what luck would give, or if the final pipeline (T19) combines several small improvements. We did not
+# try further variants (for instance, keeping the gate tuned on the full-year profile), because each new attempt on
+# the same four folds raises the chance of finding a gain by luck.
+
+# %% [markdown]
+# #### What we take from 4.4
+#
+# We asked whether the models should learn only from the current regime of each account, cut at its last large change
+# of level, with between 90 and 365 days of history. About a third of the accounts in each fold had a large change in
+# the year before the cut and got a shorter history.
+#
+# For the ARIMA of the stable accounts the answer is no: the official MAPE does not move (+0.06 points), the error in
+# euros gets worse (+€108) and the gains and losses of individual accounts cancel. A year of history teaches the ARIMA
+# that the balance returns towards its usual level after a salary peak, and a shorter history loses that. For the
+# calendar profile of the near-zero accounts the answer is not yet: every measure improves a little on average, and
+# clearly so on balances of at least €100 and in euros, but it wins in only two of the four folds and its gain on the
+# official MAPE rests on one account. Neither change enters the pipeline; the profile on the current regime is kept as
+# a candidate for an evaluation in euros.
+#
+# Together with 4.3, this tells us that the models of Sprint 2 already adapt to changes of
+# level on their own. The remaining error of the near-zero accounts comes from the timing of money coming in and going
+# out, which is what the payday and calendar work (T10, T11, T24) addresses, rather than from the level the models
+# learn.
+
+
+# %%
+record_decision("4.4", "T4", "Should the ARIMA of the stable accounts learn only from the current regime?",
+                "365 days of history vs history since the last large change (90 to 365 days)",
+                "rule 12 against the adopted pipeline",
+                f"official MAPE {comp.loc['MAPE (official)', 'difference']:+.2f} p.p., MAE "
+                f"{comp.loc['MAE (EUR)', 'difference']:+.0f} EUR, folds won {wins} of 4",
+                "rejected: a year of history teaches the ARIMA how the balance returns after a salary peak")
+record_decision("4.4", "T4", "Should the calendar profile of the near-zero accounts use only the current regime?",
+                "365 days of history vs history since the last large change (90 to 365 days)",
+                "rule 12 against the adopted pipeline",
+                f"official MAPE {comp_p.loc['MAPE (official)', 'difference']:+.2f} p.p., MAE "
+                f"{comp_p.loc['MAE (EUR)', 'difference']:+.0f} EUR, folds won {wins_p} of 4",
+                "not adopted: two folds of four and the gain on the MAPE rests on one account; "
+                "candidate for an evaluation in euros")
+
+# %% [markdown]
+# ### What we take from section 4
+#
+# The change points of 4.1 and the events and states of 4.2 give a reproducible description of what happened to each
+# account, with every threshold tested and every rule checked against the series by eye. As inputs to the forecast
+# they change less than we expected. Giving the anomaly groups forecasts of their own makes the official MAPE much
+# worse, because medians over-forecast accounts that have just fallen near zero, and learning only from the current
+# level does not help the ARIMA and helps the profile too little to pass the decision rule. The models of Sprint 2
+# already follow the most recent balances, so they adapt to a change of level on their own. What this section changes
+# in the pipeline is that it makes it simpler: the 20% flag and the level-shift guard go, and the drained and stopped
+# accounts get their last balance. The remaining error of the near-zero accounts comes from when money comes in and
+# goes out, which is the subject of section 6.
 
 # %% [markdown]
 # ## 5. Unusual days and unusual accounts
@@ -1578,20 +3908,21 @@ record_decision("6", "T11", "Does the payday-aligned profile improve the adopted
 # per-account choice still picks the profile for about 150 of the 200 near-zero accounts, so the better profile does
 # reach the forecast. This confirms, inside the pipeline, what the calendar draft had found for the profile on its own.
 #
-# We adopt it. From here on, the pipeline that every later section starts from, the **champion**, is the adopted
-# pipeline of section 3 with the payday-aligned profile for the near-zero accounts.
+# We adopt it. From here on, the pipeline with the lowest official MAPE so far, which every later section starts from,
+# is the adopted pipeline of section 3 with the payday-aligned profile for the near-zero accounts. We call it the
+# current best pipeline.
 
 # %%
-def champion_pipeline(o, **pieces):
-    """The pipeline every later section starts from: the adopted pipeline with the payday-aligned profile. Any piece
+def best_pipeline(o, **pieces):
+    """The current best pipeline (lowest official MAPE so far), which every later section starts from: the adopted pipeline with the payday-aligned profile. Any piece
     can still be replaced (for instance `near` when a candidate changes which accounts are near zero)."""
     pieces.setdefault("near", near_aligned[o])
     return adopted_pipeline(o, **pieces)
 
 
-CHAMPION = "champion (adopted pipeline, payday-aligned profile)"
-champion_fc = {o: fc_aligned[o] for o in TUNING}
-champion_sums = aln_sums
+BEST = "current best pipeline (adopted pipeline, payday-aligned profile)"
+best_fc = {o: fc_aligned[o] for o in TUNING}
+best_sums = aln_sums
 
 # %% [markdown]
 # ### 6.5 Recurring debits (T12)
@@ -2077,7 +4408,7 @@ if RUN_GBM_T11:
 #
 # Three lessons carry forward. The payday-aligned profile is the first change of this sprint that passes the decision
 # rule inside the pipeline (official MAPE −0.23 points, 95% interval −0.37 to −0.08, all four tuning folds), and it
-# is now part of the champion. Adding the projected recurring debits directly to existing forecasts counts outflows
+# is now part of the current best pipeline. Adding the projected recurring debits directly to existing forecasts counts outflows
 # twice, because the historical medians already contain them, and makes the error worse. And in the LightGBM of the
 # volatile accounts neither the aligned profile nor the recurring debits pass the decision rule on their own: the
 # aligned profile costs half a point of official MAPE but cuts the error in euros by about €430, and the recurring

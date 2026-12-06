@@ -1,0 +1,5 @@
+forecast type,MAPE (official),median per-account MAPE
+median of the last 30 days,197.95,78.04
+median since the last change point,217.6,82.27
+median of the last 90 days,242.09,85.64
+median of the last 365 days,272.93,93.43

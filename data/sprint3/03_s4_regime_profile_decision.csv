@@ -1,0 +1,3 @@
+scope,folds won (of 4),accepted (rule 12 without the interval),accepted (rule 12 with the interval)
+all accounts,2,False,False
+near-zero accounts only,2,False,False

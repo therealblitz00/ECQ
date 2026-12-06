@@ -1,0 +1,13 @@
+fold,segment,accounts,history shortened,at the 90-day minimum,median days of history (shortened only)
+2022-01-01,near-zero / overdraft,203,79,42,90.0
+2022-01-01,stable positive,136,42,12,169.0
+2022-01-01,volatile positive,161,70,28,128.5
+2022-09-03,near-zero / overdraft,203,81,37,116.0
+2022-09-03,stable positive,136,39,14,121.0
+2022-09-03,volatile positive,161,70,30,131.0
+2022-10-03,near-zero / overdraft,202,75,33,121.0
+2022-10-03,stable positive,138,38,19,90.5
+2022-10-03,volatile positive,160,70,26,123.5
+2022-11-02,near-zero / overdraft,199,76,46,90.0
+2022-11-02,stable positive,138,39,20,90.0
+2022-11-02,volatile positive,163,73,25,126.0

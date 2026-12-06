@@ -1,6 +1,40 @@
 file,description,rows,columns
 03_s3_reference_pipelines.csv,"Last value, Sprint 2 pipeline and adopted pipeline on the four tuning folds: all measures, with and without the largest contributor",24,11
 03_s3_offset_sensitivity.csv,"Official MAPE of the references with an offset of 0.5, 1 and 5 EUR in the denominator, mean over the four tuning folds",3,3
+03_s4_change_point_penalty_calibration.csv,"Share of artificial shifts found and change points per year, by penalty factor and version",7,8
+03_s4_change_point_penalty_elbow.csv,"Gain in shifts found per extra change point per year, between successive penalties",6,3
+03_s4_level_forecast_since_change_point.csv,Official and median per-account MAPE at two inner cuts: median since the last change point vs fixed windows,4,2
+03_s4_change_points_per_account.csv,"Per account and cut: every change point found with the history before the cut, with the median before and after, the change in euros and in units of normal movement, and its direction",11702,9
+03_s4_change_points_summary.csv,"At the last cut: how many accounts change, how often, in which direction and by how much",4,1
+03_s4_events_per_account.csv,"Per account and cut: level changes, peaks, trends, minor and recent changes built from the change points, with direction, size in euros and in units of normal movement",10239,10
+03_s4_event_threshold_sensitivity.csv,Events of each type at the last cut when one threshold changes at a time,15,7
+03_s4_event_measures.csv,"Per event (level changes, peaks, trends, recent changes) and cut: size, speed, level after, activity before and after, and whether the balance came back",3899,18
+03_s4_event_types.csv,Per event and cut: the measures of each event and the type given by the rules above,3899,20
+03_s4_type_threshold_sensitivity.csv,Drained-and-stopped and drained-still-active accounts at the last cut when one threshold changes at a time,9,4
+03_s4_account_state_per_cut.csv,"Per account and cut: state (drained and stopped, new level, steady trend, no recent change), date and type of the last change of level and the median balance since then",2500,10
+03_s4_anomaly_group_sizes.csv,"Accounts in each group of the new segmentation (anomaly groups, then the Sprint 1 rule without the 20% flag), by cut",8,5
+03_s4_anomaly_group_vs_sprint2.csv,"Sprint 2 segment against the new group, accounts summed over the four tuning folds",3,7
+03_s4_anomaly_group_changes.csv,"Per cut: accounts that change group against Sprint 2, and what happened to the accounts flagged by the 20% rule",5,5
+03_s4_rule20_flagged_now_stable.csv,"Accounts flagged by the 20% rule that are stable under the new segmentation, with the days spent below 20% of their median in the last year",73,3
+03_s4_anomaly_group_forecasts_by_fold.csv,"Per anomaly group, forecast and tuning fold: all measures on the accounts of the group",92,12
+03_s4_anomaly_group_forecasts.csv,"Per anomaly group and forecast: mean over the four tuning folds, with the Sprint 2 forecast of the same accounts",24,9
+03_s4_anomaly_group_forecasts_bootstrap.csv,"Per anomaly group and forecast: paired difference against Sprint 2 on the same accounts, 95% bootstrap interval and folds won",20,10
+03_s4_anomaly_pipeline_by_fold.csv,"Whole pipeline (Sprint 2, Sprint 1 rule without the flag, T3 and its guard variants, baselines) on all accounts, by tuning fold, with and without the largest contributor",96,11
+03_s4_anomaly_pipeline_decision.csv,"Rule 12 against the Sprint 2 pipeline: differences, folds won and verdict for each new version",7,8
+03_s4_anomaly_pipeline_bootstrap.csv,Paired bootstrap of each new version against Sprint 2: difference and 95% interval by measure,35,5
+03_s4_guards_decision.csv,"Rule 12 for removing the Sprint 2 guards from the adopted pipeline: differences against the version with both guards, folds won and verdict",3,8
+03_s4_guards_bootstrap.csv,Paired bootstrap of the adopted pipeline without one or both guards against the version with both guards: difference and 95% interval by measure,15,5
+03_s4_anomaly_pipeline_decomposition.csv,"Official MAPE difference T3 minus Sprint 2 (p.p.), split into accounts that kept and changed group, by fold",5,8
+03_s4_rule20_flagged_contribution.csv,"Accounts flagged by the 20% rule and now stable: share of the official MAPE difference between the adopted pipeline and Sprint 2, by fold",73,7
+03_s4_regime_history_length.csv,"Per tuning fold and segment: accounts whose history is shortened to the current regime (last large change, 90 to 365 days)",12,6
+03_s4_regime_arima_by_fold.csv,"ARIMA on the current regime against the adopted pipeline: all measures by tuning fold, on all accounts and on the stable accounts with and without a shortened history",60,12
+03_s4_regime_arima_bootstrap.csv,ARIMA on the current regime minus the adopted pipeline: difference and 95% bootstrap interval by measure,10,5
+03_s4_regime_arima_decision.csv,"Rule 12 for the ARIMA on the current regime, with and without the bootstrap interval condition",2,3
+03_s4_regime_arima_per_account.csv,Stable accounts with a shortened history: share of the official MAPE difference (candidate minus reference) by fold,158,4
+03_s4_regime_profile_by_fold.csv,"Calendar profile on the current regime against the adopted pipeline: all measures by tuning fold, on all accounts and on the near-zero accounts with and without a shortened history",40,12
+03_s4_regime_profile_bootstrap.csv,Calendar profile on the current regime minus the adopted pipeline: difference and 95% bootstrap interval by measure,10,5
+03_s4_regime_profile_decision.csv,"Rule 12 for the calendar profile on the current regime, with and without the bootstrap interval condition",2,3
+03_s4_regime_profile_per_account.csv,Near-zero accounts with a shortened history: share of the official MAPE difference (candidate minus reference) by fold,311,4
 03_s6_calendar_table.csv,"Shared daily calendar table (2020-01-01 to 2023-01-31): business days, holidays, bday_to_end, day-8 rule, extra months",1127,16
 03_s6_calendar_table_check.csv,Observed share changing and large-inflow share across calendar table flags,6,2
 03_s6_payday_event_comparison.csv,"Tuning-cut mean: top monthly inflow vs any large inflow across thresholds, with middle-of-month chance control",8,3
@@ -21,4 +55,4 @@ file,description,rows,columns
 03_s6_recurring_debits_direct_bootstrap.csv,T12 Test A paired bootstrap 95% CI,6,5
 03_s6_recurring_debits_gbm.csv,T12 Test B: Volatile LightGBM with vs without T12 recurring-debit features across 4 tuning folds,8,12
 03_s6_recurring_debits_gbm_bootstrap.csv,T12 Test B paired bootstrap 95% CI (GBM aligned + T12 minus T11),12,6
-03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",1,7
+03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",7,7

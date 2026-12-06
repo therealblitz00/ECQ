@@ -11,6 +11,20 @@ O que mudou face à versão 1:
 
 ---
 
+## Indicações do professor na aula (registado a 06/12/2026)
+
+1. **O Isolation Forest é um extra.** Não é obrigatório.
+2. **O bootstrap pode ser considerado secundário.**
+3. **O nosso foco deve ser o forecast.**
+
+Implicações propostas (a confirmar com a equipa; ainda não alteram o resto do plano):
+
+- **T6 (pontuação de anomalia com Isolation Forest ou LOF):** passa a extra. Só se faz se sobrar tempo depois das tarefas que mudam a previsão.
+- **T20 e regra 12:** as decisões assentam nas medidas da regra 12 (MAPE oficial, conta típica, saldos de pelo menos 100 €, com e sem a conta de topo, erros em euros) e no número de janelas em que a alteração ganha. O intervalo do bootstrap continua a ser reportado onde já existe, mas deixa de ser condição para aceitar ou rejeitar. O fold final reservado (regra 17) mantém-se.
+- **Prioridade às tarefas que mudam a previsão:** T11, T15, T16, T24, T19 e as previsões finais de janeiro de 2023. As tarefas que descrevem contas sem mudar a previsão (T6, T7, T8) ficam na versão mínima. Os grupos de anomalia da T3 servem para o relatório por grupo da T19, não para a previsão.
+
+---
+
 ## Como organizar: por dependências, não por secções
 
 Dividir por temas e ordenar pelas dependências, não pelas secções do notebook (as alterações atravessam secções, há uma ordem natural e cinco pessoas não devem editar o mesmo ficheiro ao mesmo tempo).

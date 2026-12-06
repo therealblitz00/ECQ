@@ -1,0 +1,3 @@
+candidate,folds won,MAPE (official): difference,"MAPE (official), without top account: difference",median per-account MAPE: difference,MAPE |actual|>=100: difference,MAE (EUR): difference,official MAPE: ci95 low,official MAPE: ci95 high,accepted (rule 12),accepted (rule 12 with the interval)
+threshold 0.3,2 of 4,-2.1332579291262164,-2.0052639031945887,-0.5496813367844062,-1.0167723988346378,-216.39502394377547,-5.167553662824116,0.15858098932180434,False,False
+threshold 0.4,2 of 4,-1.2493112151177748,-0.9100105126353064,0.31880054575344907,-0.6675935272013529,-169.6588588168114,-3.654306297214357,0.5275777847131472,False,False

@@ -4423,6 +4423,385 @@ if RUN_GBM_T11:
 # T24.)
 
 # %% [markdown]
+# ### 7.1 From which level of variation does the LightGBM beat the ARIMA? (T16)
+#
+# The segment rule sends a positive account to the ARIMA when the coefficient of variation of its last year (standard
+# deviation over the absolute mean) is below 0.5, and to the LightGBM otherwise. The threshold was set by hand in
+# Sprint 1, and it is the most fragile part of the rule: moving it to 0.4 or 0.6 moves 25 to 30 accounts. We first ask
+# whether the data themselves suggest a threshold, and then let the forecasts answer: for every positive account we
+# forecast with both models and look at where, along the coefficient of variation, one starts to beat the other.
+
+# %%
+def coefficient_of_variation(T):
+    R = T[:, -365:]
+    return np.nanstd(R, 1) / np.abs(np.nanmean(R, 1))
+
+
+positive = {o: np.isin(seg_s1[o], ["stable positive", "volatile positive"]) for o in TUNING}
+cv_fold = {o: coefficient_of_variation(B[:, :cut[o]]) for o in TUNING}
+cv_all = np.concatenate([cv_fold[o][positive[o]] for o in TUNING])
+x_log = np.log10(np.clip(cv_all, 1e-3, None))
+grid_log = np.linspace(x_log.min(), x_log.max(), 400)
+bw = 1.06 * x_log.std() * len(x_log) ** (-1 / 5)
+density = np.exp(-0.5 * ((grid_log[:, None] - x_log[None, :]) / bw) ** 2).sum(1) / (len(x_log) * bw * np.sqrt(2 * np.pi))
+minima = [10 ** grid_log[i] for i in range(1, len(grid_log) - 1) if density[i] < density[i - 1] and density[i] < density[i + 1]]
+CV_GRID = [0.3, 0.4, 0.5, 0.6, 0.75]
+print(f"Positive accounts per fold: {len(cv_all) / len(TUNING):.0f}; local minima of the density at CV = "
+      f"{[round(m, 2) for m in minima]}")
+display(pd.DataFrame({"threshold": CV_GRID,
+                      "stable accounts per fold": [(cv_all < t).sum() / len(TUNING) for t in CV_GRID],
+                      "share stable": [(cv_all < t).mean() for t in CV_GRID]}).round(2))
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.4))
+axes[0].hist(np.clip(cv_all, None, 2.0), bins=np.arange(0, 2.05, 0.05), color="tab:blue", alpha=0.8)
+axes[1].hist(x_log, bins=50, density=True, color="tab:blue", alpha=0.5)
+axes[1].plot(grid_log, density, color="black", lw=1.2, label="density (kernel estimate)")
+for t in CV_GRID:
+    style = dict(color="red", lw=1.4) if t == 0.5 else dict(color="grey", lw=0.9, ls="--")
+    axes[0].axvline(t, **style)
+    axes[1].axvline(np.log10(t), **style)
+ticks = [0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5]
+axes[1].set_xticks(np.log10(ticks))
+axes[1].set_xticklabels([str(t) for t in ticks])
+axes[0].set(xlabel="coefficient of variation (values above 2 shown at 2)", ylabel="accounts (four tuning folds)",
+            title="Positive accounts (red: threshold 0.5; grey: 0.3, 0.4, 0.6, 0.75)")
+axes[1].set(xlabel="coefficient of variation (log scale)", ylabel="density", title="Is there a natural gap?")
+axes[1].legend()
+plt.tight_layout()
+save_figure(fig, "03_s7_cv_distribution")
+plt.show()
+
+# %% [markdown]
+# The data do not suggest a threshold. On a log scale the coefficient of variation has a single peak, around 0.7, with
+# a shoulder around 0.3, and its density has no valley between 0.3 and 0.75; the only local minimum lies around 11,
+# among a handful of accounts whose yearly mean is close to zero, which sit in the volatile group whatever the
+# threshold. The threshold of 0.5 falls on the rising side of the peak, where about 14 accounts lie in every band of
+# 0.05, which is why moving it moves so many accounts.
+#
+# So we let the forecasts decide. In each tuning fold we forecast every positive account with the ARIMA without season
+# and with the global LightGBM, trained here on all positive accounts so that it has seen accounts of every level of
+# variation (the pipeline trains it on the volatile accounts only, which would put the stable accounts outside what it
+# has learned). We then sort the accounts by their coefficient of variation and compare the two errors band by band:
+# the official MAPE of the band (pooled over its accounts and folds, with a bootstrap interval that resamples
+# accounts), the median per-account difference, the mean absolute error in euros, and the share of accounts where
+# the LightGBM does better. The point where the difference changes sign is where the LightGBM starts to beat the
+# ARIMA, and it should fall in the same place in every fold if it is to be trusted.
+
+# %%
+arima_pos, gbm_pos = {}, {}
+for o in TUNING:
+    arima_pos[o] = arima_forecast(cut[o], positive[o])
+    gbm_pos[o] = volatile_forecast(cut[o], positive[o])
+    print(f"{fold_name(o)}: ARIMA and LightGBM on all positive accounts done ({time.time() - t_start:.0f}s)")
+
+pair_rows = []
+for o in TUNING:
+    A = actual[o]
+    sa, sg = account_sums(A, arima_pos[o]), account_sums(A, gbm_pos[o])
+    for i in np.where(positive[o])[0]:
+        pair_rows.append({"fold": fold_name(o), "account": bal.index[i], "cv": cv_fold[o][i], "n": sa["n"][i],
+                          "ape ARIMA": sa["ape"][i], "ape LightGBM": sg["ape"][i],
+                          "eur ARIMA": sa["eur"][i], "eur LightGBM": sg["eur"][i]})
+pairs = pd.DataFrame(pair_rows)
+pairs["MAPE ARIMA"] = 100 * pairs["ape ARIMA"] / pairs.n
+pairs["MAPE LightGBM"] = 100 * pairs["ape LightGBM"] / pairs.n
+pairs["difference"] = pairs["MAPE LightGBM"] - pairs["MAPE ARIMA"]
+
+CV_BANDS = [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.75, 1.0, 1.5, np.inf]
+pairs["band"] = pd.cut(pairs.cv, CV_BANDS, right=False)
+rng_cv = np.random.default_rng(RANDOM_STATE)
+
+
+def band_stats(d):
+    official = 100 * (d["ape LightGBM"].sum() - d["ape ARIMA"].sum()) / d.n.sum()
+    accounts = d.account.unique()
+    boots = []
+    for _ in range(N_BOOT):
+        pick = rng_cv.choice(accounts, len(accounts))
+        dd = d.set_index("account").loc[pick]
+        boots.append(100 * (dd["ape LightGBM"].sum() - dd["ape ARIMA"].sum()) / dd.n.sum())
+    per_fold = d.groupby("fold").apply(lambda g: 100 * (g["ape LightGBM"].sum() - g["ape ARIMA"].sum()) / g.n.sum())
+    return pd.Series({"account-folds": len(d),
+                      "official MAPE, ARIMA": 100 * d["ape ARIMA"].sum() / d.n.sum(),
+                      "official MAPE, LightGBM": 100 * d["ape LightGBM"].sum() / d.n.sum(),
+                      "difference (LightGBM - ARIMA)": official,
+                      "ci95 low": np.percentile(boots, 2.5), "ci95 high": np.percentile(boots, 97.5),
+                      "folds where LightGBM is better": f"{int((per_fold < 0).sum())} of {len(per_fold)}",
+                      "median per-account difference": d.difference.median(),
+                      "MAE difference (EUR)": (d["eur LightGBM"].sum() - d["eur ARIMA"].sum()) / d.n.sum(),
+                      "share of accounts where LightGBM is better": (d.difference < 0).mean()})
+
+
+crossover = pairs.groupby("band", observed=True).apply(band_stats)
+display(crossover.round(2))
+by_fold = (pairs.groupby(["band", "fold"], observed=True)
+           .apply(lambda g: 100 * (g["ape LightGBM"].sum() - g["ape ARIMA"].sum()) / g.n.sum()).unstack())
+print("Official MAPE difference (LightGBM - ARIMA) by band and fold:")
+display(by_fold.round(1))
+save_result(pairs.drop(columns="band"), "03_s7_arima_vs_lightgbm_per_account", "Every positive account and tuning "
+            "fold: coefficient of variation and the error of the ARIMA and of the LightGBM", index=False)
+save_result(crossover, "03_s7_arima_vs_lightgbm_by_cv", "By band of the coefficient of variation: official MAPE of "
+            "both models, difference with bootstrap interval, folds won, median per-account and euro differences")
+save_result(by_fold, "03_s7_arima_vs_lightgbm_by_cv_and_fold", "Official MAPE difference (LightGBM - ARIMA) by band "
+            "of the coefficient of variation and tuning fold")
+
+# %%
+order = pairs.sort_values("cv")
+smooth = order.difference.rolling(81, center=True, min_periods=41).median()
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.6))
+ax = axes[0]
+centres = np.arange(len(crossover))
+ax.errorbar(centres, crossover["difference (LightGBM - ARIMA)"],
+            yerr=[crossover["difference (LightGBM - ARIMA)"] - crossover["ci95 low"],
+                  crossover["ci95 high"] - crossover["difference (LightGBM - ARIMA)"]],
+            fmt="o", color="black", capsize=3, label="all folds (95% interval)")
+for fold in by_fold.columns:
+    ax.plot(centres, by_fold[fold].to_numpy(), marker=".", lw=0.8, alpha=0.7, label=f"fold {fold}")
+ax.axhline(0, color="grey", lw=0.8)
+ax.set_xticks(centres)
+ax.set_xticklabels([f"{b.left:g}–{b.right:g}" for b in crossover.index], rotation=30)
+ax.set(xlabel="coefficient of variation", ylabel="official MAPE, LightGBM minus ARIMA (p.p.)",
+       title="Below zero: the LightGBM is better")
+ax.legend(fontsize=7)
+ax = axes[1]
+ax.scatter(np.log10(order.cv.clip(lower=1e-2)), order.difference.clip(-50, 50), s=6, alpha=0.3, color="tab:blue")
+ax.plot(np.log10(order.cv.clip(lower=1e-2)), smooth.clip(-50, 50), color="black", lw=1.5,
+        label="running median (81 account-folds)")
+ax.axhline(0, color="grey", lw=0.8)
+ax.axvline(np.log10(0.5), color="red", lw=1.2, label="current threshold 0.5")
+ax.set_xticks(np.log10(ticks))
+ax.set_xticklabels([str(t) for t in ticks])
+ax.set(xlabel="coefficient of variation (log scale)", ylabel="per-account MAPE, LightGBM minus ARIMA (clipped at ±50)",
+       title="Account by account")
+ax.legend(fontsize=8)
+plt.tight_layout()
+save_figure(fig, "03_s7_arima_vs_lightgbm_by_cv")
+plt.show()
+
+# %% [markdown]
+# There is a crossover, but the three measures place it differently. On the official MAPE the two models tie below a
+# coefficient of variation of 0.3; between 0.3 and 0.4 the LightGBM is better in three folds of four (−18 points, 95%
+# interval −55 to +0.3); and from 0.4 on it is better in all four folds, with intervals below zero (−30 points between
+# 0.4 and 0.5, −77 between 0.5 and 0.6, and more above). On the typical account the running median of the per-account
+# difference stays at zero up to about 0.5 and only then turns in favour of the LightGBM. In euros the ARIMA does
+# better in every band below 0.5. In accounts with a coefficient of variation between 0.4 and 0.5, then, the LightGBM
+# forecasts the days when the balance is low better, which is what the official MAPE rewards, while the ARIMA stays
+# closer in euros and the typical account does not tell them apart.
+#
+# The official MAPE therefore suggests a lower threshold, 0.4 or even 0.3, and nothing suggests a higher one: above 0.5
+# the LightGBM is clearly better on every measure that decides, so 0.6 and 0.75 would send to the ARIMA accounts it
+# forecasts worse. This comparison trained the LightGBM on all positive accounts, while the pipeline trains it on the
+# volatile ones only, so moving the threshold also changes what it learns. We test 0.3 and 0.4 against 0.5 in the
+# whole pipeline, with the decision rule.
+
+# %% [markdown]
+# #### The threshold in the whole pipeline
+#
+# For each threshold the stable accounts get the ARIMA (fitted per account, so the forecasts of 7.1 serve) and the
+# LightGBM is trained again on the accounts that are volatile under that threshold. The near-zero accounts do not
+# change, because the near-zero rule comes before the coefficient of variation. Everything else is the current best
+# pipeline. We also run the threshold of 0.5 through the same code, which must reproduce the current best pipeline
+# exactly.
+
+# %%
+def segments_cv(T, cv_threshold):
+    """The Sprint 1 rule with another threshold for the coefficient of variation."""
+    seg = segments(T)
+    pos = np.isin(seg, ["stable positive", "volatile positive"])
+    cv = coefficient_of_variation(T)
+    seg[pos & (cv < cv_threshold)] = "stable positive"
+    seg[pos & ~(cv < cv_threshold)] = "volatile positive"
+    return seg
+
+
+CV_TESTED = [0.3, 0.4, 0.5]
+cv_fc, cv_moved = {}, {}
+for t in CV_TESTED:
+    cv_fc[t] = {}
+    for o in TUNING:
+        seg_t = segments_cv(B[:, :cut[o]], t)
+        vol_t = vol_fc[o] if t == 0.5 else volatile_forecast(cut[o], seg_t == "volatile positive")
+        cv_fc[t][o] = pipeline(o, seg_t, ADOPTED_GUARDS, drained=drained_by_fold[o], near=near_aligned[o],
+                               arima=arima_pos[o], volatile=vol_t)
+        cv_moved[(t, o)] = int((seg_t != seg_s1[o]).sum())
+    print(f"threshold {t}: done ({time.time() - t_start:.0f}s)")
+
+check = max(np.nanmax(np.abs(cv_fc[0.5][o] - best_fc[o])) for o in TUNING)
+print(f"Threshold 0.5 through the same code against the current best pipeline: largest difference {check:.2e} EUR")
+
+cv_rows, cv_dec = [], []
+for t in CV_TESTED:
+    for o in TUNING:
+        cv_rows.append({"threshold": t, "fold": fold_name(o), "accounts that change group": cv_moved[(t, o)],
+                        **evaluate(actual[o], cv_fc[t][o], naive[o])})
+    if t != 0.5:
+        sums_t = {o: account_sums(actual[o], cv_fc[t][o]) for o in TUNING}
+        cv_dec.append(decide(f"threshold {t}", sums_t, best_sums))
+cv_res = pd.DataFrame(cv_rows)
+display(cv_res.groupby("threshold")[["accounts that change group"] + METRICS].mean().round(2))
+print("Official MAPE by fold:")
+display(cv_res.pivot(index="fold", columns="threshold", values="MAPE (official)").round(1))
+cv_decision = pd.DataFrame(cv_dec).set_index("candidate")
+print("Against the current best pipeline (threshold 0.5); negative is better:")
+display(cv_decision.T.round(2))
+save_result(cv_res, "03_s7_cv_threshold_pipeline", "Whole pipeline with the threshold of the coefficient of variation "
+            "at 0.3, 0.4 and 0.5: all measures by tuning fold and accounts that change group", index=False)
+save_result(cv_decision, "03_s7_cv_threshold_decision", "Rule 12 for the thresholds 0.3 and 0.4 against the current "
+            "best pipeline (0.5), with and without the bootstrap interval condition")
+
+best_t = [t for t in CV_TESTED if t != 0.5 and cv_decision.loc[f"threshold {t}", "accepted (rule 12)"]]
+record_decision("7.1", "T16", "Which threshold of the coefficient of variation separates stable from volatile accounts?",
+                "0.3, 0.4 and 0.5 in the whole pipeline (0.6 and 0.75 ruled out by the account-level comparison)",
+                "rule 12 against the current best pipeline",
+                "; ".join(f"{c}: official MAPE {r['MAPE (official): difference']:+.2f} p.p., median per-account "
+                          f"{r['median per-account MAPE: difference']:+.2f}, folds won {r['folds won']}"
+                          for c, r in cv_decision.iterrows()),
+                f"accepted: {best_t}" if best_t else "keep 0.5: no other threshold passes the rule")
+
+# %% [markdown]
+# The threshold of 0.5 stays. Run through the same code it reproduces the current best pipeline exactly, and neither
+# 0.3 nor 0.4 passes the decision rule. The threshold of 0.3 moves about 56 accounts per fold and is better on average
+# on every measure: official MAPE −2.13 points (95% interval −5.17 to +0.16), median per-account MAPE −0.55, balances
+# of at least €100 −1.02, and €216 less of mean absolute error, which takes the MASE from 1.28 to 1.13. But it wins in
+# only two folds of four, and almost all of its gain on the official MAPE comes from January 2022 (−7.56 points, against
+# +0.48 in September, −1.47 in October and +0.02 in November). Reading November as a tie so that 0.3 would pass would
+# mean choosing how to read the rule after seeing the result, so we do not. The threshold of 0.4 moves about 25
+# accounts, lowers the official MAPE by 1.25 points, also in two folds of four, and makes the typical account worse
+# (+0.32). Both stay as candidates for the final combination of section 8, where several small gains are tested
+# together.
+#
+# One part of the result does not fit what we saw account by account. In every band below 0.5 the ARIMA was closer in
+# euros than the LightGBM, so sending those accounts to the LightGBM should cost euros, and yet the threshold of 0.3
+# saves €216 of mean absolute error.
+
+# %% [markdown]
+# #### Is the gain the threshold, or what the LightGBM learns from?
+#
+# Lowering the threshold to 0.3 does two things at once. It sends the accounts with a coefficient of variation between
+# 0.3 and 0.5 from the ARIMA to the LightGBM, and it trains the LightGBM on more accounts, calmer ones among them, which
+# also changes its forecasts for the accounts that were volatile already. The account-level comparison above lets us
+# separate the two. For the accounts that change group we add up what they gain or lose when the LightGBM replaces the
+# ARIMA, and we set it against the change of the whole pipeline; what is left is the effect on the other accounts. The
+# LightGBM of that comparison was trained on all positive accounts and not on the volatile accounts under 0.3, so the
+# split is an approximation.
+
+# %%
+moved_cv = (pairs.cv >= 0.3) & (pairs.cv < 0.5)
+n_points = {fold_name(o): int(np.isfinite(actual[o]).sum()) for o in TUNING}
+split_rows = []
+for o in TUNING:
+    f = fold_name(o)
+    g = pairs[moved_cv & (pairs.fold == f)]
+    w3 = cv_res[(cv_res.threshold == 0.3) & (cv_res.fold == f)].iloc[0]
+    w5 = cv_res[(cv_res.threshold == 0.5) & (cv_res.fold == f)].iloc[0]
+    row = {"fold": f, "accounts that change group": len(g),
+           "whole pipeline: official MAPE": w3["MAPE (official)"] - w5["MAPE (official)"],
+           "accounts that change group: official MAPE": 100 * (g["ape LightGBM"] - g["ape ARIMA"]).sum() / n_points[f],
+           "whole pipeline: MAE (EUR)": w3["MAE (EUR)"] - w5["MAE (EUR)"],
+           "accounts that change group: MAE (EUR)": (g["eur LightGBM"] - g["eur ARIMA"]).sum() / n_points[f]}
+    row["other accounts: official MAPE"] = (row["whole pipeline: official MAPE"]
+                                            - row["accounts that change group: official MAPE"])
+    row["other accounts: MAE (EUR)"] = row["whole pipeline: MAE (EUR)"] - row["accounts that change group: MAE (EUR)"]
+    split_rows.append(row)
+gain_split = pd.DataFrame(split_rows).set_index("fold")
+gain_split.loc["mean"] = gain_split.mean()
+print("Threshold 0.3 minus threshold 0.5 (negative is better), split between the accounts that change group and the rest:")
+display(gain_split.round(2).T)
+save_result(gain_split, "03_s7_cv_gain_split", "Threshold 0.3 against 0.5: change of the official MAPE and of the MAE "
+            "split between the accounts that change group and the other accounts, by tuning fold")
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 4))
+xpos = np.arange(len(gain_split))
+for ax, measure, unit in [(axes[0], "official MAPE", "p.p."), (axes[1], "MAE (EUR)", "EUR")]:
+    moved_part = gain_split[f"accounts that change group: {measure}"].to_numpy()
+    other_part = gain_split[f"other accounts: {measure}"].to_numpy()
+    ax.bar(xpos - 0.2, moved_part, 0.4, color="tab:orange", label="accounts that change group (ARIMA to LightGBM)")
+    ax.bar(xpos + 0.2, other_part, 0.4, color="tab:blue", label="other accounts (LightGBM trained on more accounts)")
+    ax.plot(xpos, gain_split[f"whole pipeline: {measure}"], "kD", label="whole pipeline")
+    ax.axhline(0, color="grey", lw=0.8)
+    ax.set_xticks(xpos)
+    ax.set_xticklabels(gain_split.index)
+    ax.set(ylabel=f"threshold 0.3 minus 0.5 ({unit})", title=f"{measure}: below zero, 0.3 is better")
+axes[0].legend(fontsize=8)
+plt.tight_layout()
+save_figure(fig, "03_s7_cv_gain_split")
+plt.show()
+
+# %% [markdown]
+# If the other accounts carry a real part of the gain, the threshold is not needed to get it: the stable accounts can
+# keep the ARIMA while the LightGBM of the volatile accounts is trained on all positive accounts. That is the LightGBM of
+# the account-level comparison (its zeroing threshold is also tuned on all positive accounts), whose forecasts are
+# already computed, so the test costs no extra run time. We compare it with the current best pipeline by the decision
+# rule, on all accounts and on the volatile accounts alone, and we show the same LightGBM with the threshold at 0.3 for
+# reference.
+
+# %%
+train_all_fc = {t: {o: pipeline(o, segments_cv(B[:, :cut[o]], t), ADOPTED_GUARDS, drained=drained_by_fold[o],
+                                 near=near_aligned[o], arima=arima_pos[o], volatile=gbm_pos[o]) for o in TUNING}
+                for t in (0.5, 0.3)}
+train_all_rows = []
+for t, F in train_all_fc.items():
+    for o in TUNING:
+        train_all_rows.append({"version": f"LightGBM trained on all positive accounts, threshold {t}",
+                               "fold": fold_name(o), **evaluate(actual[o], F[o], naive[o])})
+for o in TUNING:
+    train_all_rows.append({"version": "current best pipeline (LightGBM trained on volatile accounts, threshold 0.5)",
+                           "fold": fold_name(o), **evaluate(actual[o], best_fc[o], naive[o])})
+train_all_res = pd.DataFrame(train_all_rows)
+display(train_all_res.groupby("version", sort=False)[METRICS].mean().round(2))
+print("Official MAPE by fold:")
+display(train_all_res.pivot(index="fold", columns="version", values="MAPE (official)").round(1))
+
+volatile_mask = {o: seg_s1[o] == "volatile positive" for o in TUNING}
+train_all_sums = {t: {o: account_sums(actual[o], F[o]) for o in TUNING} for t, F in train_all_fc.items()}
+train_all_dec = pd.DataFrame([
+    decide("trained on all positive accounts, threshold 0.5", train_all_sums[0.5], best_sums),
+    decide("trained on all positive accounts, threshold 0.5 (volatile accounts only)", train_all_sums[0.5], best_sums,
+           masks=volatile_mask),
+    decide("trained on all positive accounts, threshold 0.3", train_all_sums[0.3], best_sums),
+]).set_index("candidate")
+print("Against the current best pipeline; negative is better:")
+display(train_all_dec.T.round(2))
+save_result(train_all_res, "03_s7_lightgbm_trained_on_all_positive", "Whole pipeline with the LightGBM trained on all "
+            "positive accounts (threshold 0.5 and 0.3) and the current best pipeline: all measures by tuning fold",
+            index=False)
+save_result(train_all_dec, "03_s7_lightgbm_trained_on_all_positive_decision", "Rule 12 for the LightGBM trained on all "
+            "positive accounts against the current best pipeline, on all accounts and on the volatile accounts only")
+
+ta5 = train_all_dec.loc["trained on all positive accounts, threshold 0.5"]
+ta3 = train_all_dec.loc["trained on all positive accounts, threshold 0.3"]
+record_decision("7.1", "T16", "Should the LightGBM of the volatile accounts be trained on all positive accounts?",
+                "trained on the volatile accounts (current) vs on all positive accounts, threshold 0.5; the same "
+                "LightGBM with the threshold at 0.3 for reference",
+                "rule 12 against the current best pipeline",
+                f"threshold 0.5: official MAPE {ta5['MAPE (official): difference']:+.2f} p.p., median per-account "
+                f"{ta5['median per-account MAPE: difference']:+.2f}, MAE {ta5['MAE (EUR): difference']:+.0f} EUR, folds won "
+                f"{ta5['folds won']}; threshold 0.3: official MAPE {ta3['MAPE (official): difference']:+.2f} p.p., "
+                f"MAE {ta3['MAE (EUR): difference']:+.0f} EUR, folds won {ta3['folds won']}",
+                "accepted" if ta5["accepted (rule 12)"] else "not adopted: does not pass rule 12")
+
+# %% [markdown]
+# The split answers the question. The accounts that change group carry the gain on the official MAPE (−2.65 points on
+# average, −8.50 of them in January) and cost a little in euros (+€44), as the comparison by band said they would. The
+# gain in euros comes from the other accounts: trained on more accounts, the LightGBM forecasts the accounts that were
+# volatile already about €261 closer on average, in three folds of four, at a cost of half a point of official MAPE
+# (+0.52).
+#
+# Training the LightGBM on all positive accounts without moving the threshold confirms it, and shows the price. The mean
+# absolute error falls by €484 and the MASE from 1.28 to 1.00, so for the first time the pipeline is as good as the
+# last balance in euros; on the volatile accounts alone the error falls by about €1,508. But the official MAPE rises by
+# 0.96 points (95% interval −0.00 to +2.03), the typical account gets worse (+0.47), and the change wins in one fold of
+# four, so it does not pass the decision rule. With the threshold at 0.3 as well, every measure improves on average
+# (official MAPE −1.69 points, typical account −0.93, mean absolute error −€440), but again in one fold of four, with
+# the gain coming from January.
+#
+# The official MAPE and the error in euros pull the LightGBM in different directions. Calmer accounts in the training
+# set teach it to stay close to the balance in euros, while the official MAPE rewards the days when the balance is low.
+# We keep the current best pipeline as it is. The LightGBM trained on all positive accounts is our strongest candidate
+# if the final evaluation is in euros, and it goes into the final combination of section 8 together with the thresholds
+# of 0.3 and 0.4.
+
+# %% [markdown]
 # ## 8. The final pipeline and the reserved fold
 #
 # *How well does the final pipeline forecast, overall, by group and for the unusual accounts, in percent and in euros?*

@@ -1,0 +1,4 @@
+candidate,folds won,MAPE (official): difference,"MAPE (official), without top account: difference",median per-account MAPE: difference,MAPE |actual|>=100: difference,MAE (EUR): difference,official MAPE: ci95 low,official MAPE: ci95 high,accepted (rule 12),accepted (rule 12 with the interval)
+"trained on all positive accounts, threshold 0.5",1 of 4,0.9637390818951346,0.9505806280355138,0.47418472906393205,-0.1990915883629487,-484.10200336678577,-0.0008736952337043737,2.0257169547133937,False,False
+"trained on all positive accounts, threshold 0.5 (volatile accounts only)",1 of 4,2.9991774934349493,2.42379001201488,0.2673466901041177,-0.5459317333159035,-1507.5818717415766,0.004430912216555351,6.173050255369944,False,False
+"trained on all positive accounts, threshold 0.3",1 of 4,-1.692384172439251,-1.4584100321441866,-0.9339684536260382,-1.074787697839776,-440.00844008589075,-4.725247656102057,0.7032158580391287,False,False

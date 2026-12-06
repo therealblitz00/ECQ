@@ -1,0 +1,4 @@
+file,description,rows,columns
+03_s3_reference_pipelines.csv,"Last value, Sprint 2 pipeline and adopted pipeline on the four tuning folds: all measures, with and without the largest contributor",24,11
+03_s3_offset_sensitivity.csv,"Official MAPE of the references with an offset of 0.5, 1 and 5 EUR in the denominator, mean over the four tuning folds",3,3
+03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",0,7

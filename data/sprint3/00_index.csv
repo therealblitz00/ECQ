@@ -47,7 +47,6 @@ file,description,rows,columns
 03_s6_aligned_profile_gbm.csv,"T11 volatile LightGBM comparison across 4 tuning folds (raw and zeroed, with and without top contributor)",8,12
 03_s6_aligned_profile_gbm_bootstrap.csv,T11 volatile LightGBM paired bootstrap 95% CI (aligned tol=1 minus dom),12,6
 03_s6_aligned_profile_pipeline.csv,"Payday-aligned profile inside the adopted pipeline against the adopted pipeline: all measures by tuning fold, on all accounts and on near-zero accounts with and without a payday",40,12
-03_s6_aligned_profile_choice.csv,"Near-zero accounts by the option chosen per account, with the calendar-day and the payday-aligned profile",8,6
 03_s6_aligned_profile_decision.csv,"Rule 12 for the payday-aligned profile inside the adopted pipeline, with and without the bootstrap interval condition",2,10
 03_s6_recurring_debits_summary.csv,T12 comparison across 4 tuning cuts: D2 baseline vs Seed & Recover active debits and outflow anchors,4,8
 03_s6_recurring_debits_last_tuning.csv,Active recurring debits detected by Seed & Recover before 2022-11-01,115,12
@@ -63,4 +62,7 @@ file,description,rows,columns
 03_s7_cv_gain_split.csv,"Threshold 0.3 against 0.5: change of the official MAPE and of the MAE split between the accounts that change group and the other accounts, by tuning fold",5,7
 03_s7_lightgbm_trained_on_all_positive.csv,Whole pipeline with the LightGBM trained on all positive accounts (threshold 0.5 and 0.3) and the current best pipeline: all measures by tuning fold,12,10
 03_s7_lightgbm_trained_on_all_positive_decision.csv,"Rule 12 for the LightGBM trained on all positive accounts against the current best pipeline, on all accounts and on the volatile accounts only",3,10
-03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",9,7
+03_s7_t21_references.csv,"Last value, the Sprint 2 pipeline without and with the per-account choice and the current best pipeline without and with it: all measures by tuning fold, with and without the largest contributor",40,11
+03_s7_t21_per_account_choice_decision.csv,"Rule 12 for adding the per-account choice to the current best pipeline, on all accounts and on the near-zero accounts",2,10
+03_s7_t21_per_account_choice_accounts.csv,"Near-zero accounts for which the per-account choice would pick zero or the last balance: per-account MAPE with and without the choice, by tuning fold",199,7
+03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",10,7

@@ -292,9 +292,11 @@ def record_decision(section, task, question, alternatives, judged_by, result, de
 # notebook 02 (section 12): each account gets a segment by the rule of Sprint 1, plus the 20% flag that sends a stable
 # account to the near-zero group when its lowest balance of the last year was below 20% of its median. Near-zero
 # accounts get the calendar profile gated by sign agreement, with its gate tuned on the two windows before the cut,
-# two guards and a per-account choice between the guarded profile, zero and the last balance. Stable accounts get the
-# ARIMA without season, volatile accounts the global LightGBM with small forecasts set to zero, dormant accounts the
-# last balance.
+# and two guards. Stable accounts get the ARIMA without season, volatile accounts the global LightGBM with small
+# forecasts set to zero, dormant accounts the last balance. Notebook 02 also measured a per-account choice for the
+# near-zero accounts (the guarded profile, zero or the last balance, whichever did best on the two windows before the
+# cut) and did not accept it; neither the Sprint 2 pipeline nor the pipelines of this notebook use it. Section 7.2
+# measures it again against the final version of the pipeline.
 #
 # The **adopted pipeline** is the one section 4 hands on: the same pieces without the 20% flag, without the level-shift
 # guard, and with the last balance for the accounts that drained and stopped. Until section 4 is in place, no account
@@ -393,6 +395,7 @@ def level_shift_guard(G, T, low=0.2, high=5.0):
 Q_GRID, S_GRID = [0.6, 0.7, 0.8, 0.9, 1.0], [1.0, 0.5]
 NEAR_OPTIONS = ["guarded profile", "zero", "last value"]
 GUARDS_ON = (True, True)                    # (recent-range guard, level-shift guard)
+PER_ACCOUNT_CHOICE = False                  # notebook 02 did not accept the per-account choice (section 7.2)
 
 
 def tune_gate(e, m, profile=None):
@@ -428,12 +431,15 @@ def near_choice(e, q, sh, guard=GUARDS_ON, profile=None):
     return score.argmin(1)
 
 
-def near_forecast(e, tune_mask, guard=GUARDS_ON, profile=None, return_pick=False):
-    """Near-zero forecast of every account (only used for the accounts of the near-zero group). With return_pick, also
-    the option chosen for each account (0 guarded profile, 1 zero, 2 last value)."""
+def near_forecast(e, tune_mask, guard=GUARDS_ON, profile=None, return_pick=False, choice=None):
+    """Near-zero forecast of every account (only used for the accounts of the near-zero group). Without the per-account
+    choice (the default, PER_ACCOUNT_CHOICE) every account gets the guarded profile; with it, each account gets the
+    option with the lowest MAPE on the two windows before e. With return_pick, also the option of each account
+    (0 guarded profile, 1 zero, 2 last value)."""
+    choice = PER_ACCOUNT_CHOICE if choice is None else choice
     q, sh = tune_gate(e, tune_mask, profile)
     opts = near_options(e, q, sh, guard, profile)
-    pick = near_choice(e, q, sh, guard, profile)
+    pick = near_choice(e, q, sh, guard, profile) if choice else np.zeros(N_ACC, int)
     F = np.take_along_axis(opts, pick[:, None, None].repeat(HORIZON, 1), axis=2)[:, :, 0]
     return (F, pick) if return_pick else F
 
@@ -586,8 +592,8 @@ save_result(reference, "03_s3_reference_pipelines", "Last value, Sprint 2 pipeli
 ref_sums = {name: {o: account_sums(actual[o], F[o]) for o in TUNING} for name, F in REFERENCES.items()}
 
 # %% [markdown]
-# The rebuilt Sprint 2 pipeline must give the official MAPE that notebook 02 reported on these folds (92.2%, 90.2%,
-# 95.6% and 2,007.0%), so that every comparison of this sprint starts from the same place.
+# The rebuilt Sprint 2 pipeline must give the official MAPE that notebook 02 reported on these folds (82.9%, 75.9%,
+# 83.3% and 2,001.0%), so that every comparison of this sprint starts from the same place.
 #
 # The official MAPE depends on the €1 offset in its denominator. We check how much the ranking of the three references
 # moves with an offset of €0.50 and €5.
@@ -2015,12 +2021,13 @@ plt.show()
 # year. The one account that is drifting towards zero (349) is still cyclical; it is hard to forecast, not anomalous.
 #
 # The comparison of the whole pipeline below measures what dropping the flag does on its own (the pipeline "Sprint 1
-# rule, no 20% flag" against Sprint 2). Over the four tuning folds it changes the official MAPE by +1.6 points (95% interval −0.6 to +4.8), the
-# median per-account MAPE by −1.4 points (−2.9 to +0.3) and the mean absolute error by −€28 (−€67 to +€1). None of the
-# differences can be told apart from luck. The flag was chosen while looking at the folds where it was scored, and the
-# accounts it catches are mostly ordinary salary accounts that touched the threshold once. We drop the 20% flag and
-# keep the simpler rule. Strictly, rule 12 accepts a change only when it wins; here we apply it to a rule that should
-# not have entered without passing it, and between two versions that do equally well we keep the one that was not
+# rule, no 20% flag" against Sprint 2). Over the four tuning folds it changes the official MAPE by +1.7 points (95%
+# interval −0.5 to +4.8), the median per-account MAPE by −0.7 points (−2.4 to +0.4) and the mean absolute error by
+# −€31 (−€57 to −€9). On the MAPE measures none of the differences can be told apart from luck; only the small gain in
+# euros lies outside it. The flag was chosen while looking at the folds where it was scored, and the accounts it
+# catches are mostly ordinary salary accounts that touched the threshold once. We drop the 20% flag and keep the
+# simpler rule. Strictly, rule 12 accepts a change only when it wins; here we apply it to a rule that should not have
+# entered without passing it, and between two versions that do equally well on the MAPE we keep the one that was not
 # tuned on the test folds.
 
 
@@ -2326,14 +2333,14 @@ plot_group("new level, last 30 days", GROUP_OPTIONS["new level, last 30 days"])
 #   bootstrap can support the choice; we adopt it because it is the natural forecast for an account that no longer
 #   moves, and we say that the evidence is thin.
 # - The forecasts based on medians are kept as the alternative for an evaluation in euros. In both new-level groups
-#   most of them lower the mean absolute error against Sprint 2, by about €1,300 to €5,000 per account and day, with
+#   most of them lower the mean absolute error against Sprint 2, by about €1,500 to €5,000 per account and day, with
 #   wide intervals. The clearest
 #   case is the median since the estimated day of the change for the accounts whose change happened in the last
-#   30 days, with the near-zero accounts left on their own strategy: −€2,051, with a 95% interval below zero. It costs
-#   22 points of official MAPE, so it does not enter the pipeline while the official measure is the MAPE. If the final
+#   30 days, with the near-zero accounts left on their own strategy: −€2,076, with a 95% interval below zero. It costs
+#   21 points of official MAPE, so it does not enter the pipeline while the official measure is the MAPE. If the final
 #   evaluation turns out to be in euros (the open question of the €224 reference), it is the first candidate to test.
 #
-# The trend forecasts all lose to the ARIMA of Sprint 2, including the damped trend (16.1% against 11.5%). The
+# The trend forecasts all lose to the ARIMA of Sprint 2, including the damped trend (16.1% against 12.1%). The
 # compounded daily rate, which reads the trend as a percentage, explodes on accounts with small balances (19,295%) and
 # is rejected.
 
@@ -2389,8 +2396,8 @@ save_result(boot, "03_s4_anomaly_pipeline_bootstrap", "Paired bootstrap of each 
 # for an account whose median of the last 7 days is below one fifth or above five times its median of the last year.
 # Both were chosen on the same folds where they were scored, like the 20% flag.
 #
-# Inside the T3 pipeline, switching the guards off, or keeping only one of them, moved the official MAPE and the
-# median per-account MAPE by less than half a point. That pipeline is not the one we keep, so we repeat the test on the
+# Inside the T3 pipeline, switching the guards off, or keeping only one of them, moved the official MAPE by less than
+# half a point and the median per-account MAPE by less than one point. That pipeline is not the one we keep, so we repeat the test on the
 # version we adopt (no 20% flag, drained accounts on the last balance). Here the change under test is removing a guard,
 # so each version without one or both guards is the candidate and the adopted version with both guards is the
 # reference: a negative difference means the pipeline does better without them.
@@ -2417,16 +2424,17 @@ save_result(guard_boot, "03_s4_guards_bootstrap", "Paired bootstrap of the adopt
 # Every difference is below half a point of MAPE: the guards change few forecasts. They do not do the same job,
 # though.
 #
-# The recent-range guard does a small but real job. Without it (level-shift guard only) the pipeline is worse on
-# every measure and does not win in any fold, and on balances of at least €100 (+0.25 points, 95% interval +0.02 to +0.69)
-# and in euros (+€0.67, +€0.09 to +€1.74) the loss is outside what luck would give. We keep it.
+# The recent-range guard does a small but real job. Without it (level-shift guard only) the pipeline is worse on every
+# measure and does not win in any fold, and on the typical account (+0.91 points, 95% interval +0.09 to +1.95), on
+# balances of at least €100 (+0.24 points, +0.14 to +0.35) and in euros (+€1.21, +€0.62 to +€1.97) the loss is outside
+# what luck would give. We keep it.
 #
-# The level-shift guard does not help. Without it (range guard only) the pipeline is slightly better on every
-# measure and in three of the four folds: −0.10 points of official MAPE (−0.28 to +0.07), −0.32 points on the median
-# account, −0.15 points on balances of at least €100 (−0.29 to −0.02) and −€0.89 of mean error (−€1.54 to −€0.33).
-# It passes rule 12; only the stricter version that also asks for the 95% interval of the official MAPE to lie below
-# zero would reject it, because that interval still touches zero. It is a hand-made rule, chosen on the folds where it
-# was scored, that brings no measurable gain, so we drop the level-shift guard and keep the simpler pipeline.
+# The level-shift guard does not help. Without it (range guard only) the pipeline is better on every measure and in
+# all four folds: −0.33 points of official MAPE (−0.60 to −0.11), −0.88 points on the median account (−1.76 to −0.03),
+# −0.24 points on balances of at least €100 (−0.36 to −0.12) and −€1.63 of mean error (−€3.14 to −€0.62). It passes
+# rule 12, also in the stricter version that asks for the 95% interval of the official MAPE to lie below zero. It is a
+# hand-made rule, chosen on the folds where it was scored, and the pipeline does better without it, so we drop the
+# level-shift guard and keep the simpler pipeline.
 #
 # The version this part hands on to the final pipeline is therefore the Sprint 1 rule without the 20% flag, the
 # last balance for the drained and stopped accounts, and the recent-range guard alone ("adopted, range guard only").
@@ -2515,23 +2523,24 @@ plt.show()
 # shows up as an anomaly in the account states: the rest are ordinary salary accounts that touched the threshold once.
 #
 # Giving the anomaly groups forecasts of their own does not lower the official MAPE. With the defaults we fixed before
-# looking at the results, the whole pipeline is 265 points worse than Sprint 2 (95% interval +55 to +621) and loses in
+# looking at the results, the whole pipeline is 271 points worse than Sprint 2 (95% interval +60 to +627) and loses in
 # all four tuning folds. Almost all of the loss comes from the accounts whose level changed in the last 30 days: a median
 # of their recent balances lands above the actual balance of accounts that have just fallen close to zero, and the
 # official MAPE punishes that heavily. The models of Sprint 2 already follow the latest balances, so they adapt to a
 # change of level on their own. In euros the medians do better, and we keep them as the first alternative if the final
 # evaluation turns out to be in euros.
 #
-# We hand on to the final pipeline the Sprint 1 rule without the 20% flag, the last balance for the drained and stopped
-# accounts (three cases only, chosen on logic rather than on evidence) and the recent-range guard alone, without the
-# level-shift guard. Against Sprint 2 it changes the official MAPE by +1.5 points (−0.8 to +4.7), the median
-# per-account MAPE by −1.7 points (−3.1 to +0.4) and the mean absolute error by −€31 (−€69 to −€1), and it wins in three
-# of the four tuning folds. Strictly it does not pass rule 12, because its mean official MAPE is slightly higher. We
-# keep it because the two versions cannot be told apart on the MAPE, it is simpler, and it no longer carries two rules
-# that were tuned on the folds where they were scored.
+# We hand on to the final pipeline the Sprint 1 rule without the 20% flag, the last balance for the drained and
+# stopped accounts (three cases only, chosen on logic rather than on evidence) and the recent-range guard alone,
+# without the level-shift guard. Against Sprint 2 it changes the official MAPE by +1.3 points (−0.9 to +4.5), the
+# median per-account MAPE by −1.6 points (−3.1 to −0.1) and the mean absolute error by −€35 (−€62 to −€12), and it
+# wins in three of the four tuning folds. Strictly it does not pass rule 12, because its mean official MAPE is
+# slightly higher. We keep it because the two versions cannot be told apart on the official MAPE, it does better for
+# the typical account and in euros, it is simpler, and it no longer carries two rules that were tuned on the folds
+# where they were scored.
 #
 # The cost is known and concentrated. Accounts that drain slowly towards zero over many months, such as accounts 204
-# and 349, lose the protection that the 20% rule gave them by accident; account 204 alone explains 4.3 of the 5.0
+# and 349, lose the protection that the 20% rule gave them by accident; account 204 alone explains 4.3 of the 4.8
 # points lost in the first fold. The change-point detector looks for steps, not ramps, so it does not catch them either.
 # A detector of slow drains is left for later work.
 #
@@ -2769,8 +2778,8 @@ if len(pick):
 # balances on the same days of the month (within two days) over the last 365 days, kept only when the sign of past
 # balances agrees often enough. This is where most of the official MAPE comes from, and where the most accounts get a
 # shorter history. We now build the profile only from the current regime of each account, with the same limits of 90
-# and 365 days, and change nothing else. The gate and the per-account choice are tuned as before, on the two windows
-# before the cut, with the profile built the same way.
+# and 365 days, and change nothing else. The gate is tuned as before, on the two windows before the cut, with the
+# profile built the same way.
 
 # %%
 CAND_P = "profile on the current regime"
@@ -2862,25 +2871,30 @@ if len(pick):
     plt.show()
 
 # %% [markdown]
-# The profile on the current regime does a little better on average, on every measure: over the four tuning folds
-# it changes the official MAPE by −0.51 points (95% interval −2.68 to +1.22), the median per-account MAPE by −0.35
-# points, the MAPE on balances of at least €100 by −0.66 points (−1.66 to −0.10) and the mean absolute error by
-# −€12 (−€41 to −€0.3). On the near-zero accounts whose history was shortened (about 78 of 202 in each fold) the
-# official MAPE falls from 140% to 132%. It wins in only two of the four folds, though, so rule 12 rejects it with or
-# without the interval condition.
+# The profile on the current regime is worse on the official MAPE: over the four tuning folds it changes the official
+# MAPE by +1.92 points (95% interval +0.52 to +3.69) and loses in all four folds, so rule 12 rejects it. It does
+# better on the other measures: the median per-account MAPE by −1.72 points (−2.86 to +0.04), the MAPE on balances of
+# at least €100 by −0.35 points (−0.78 to +0.12) and the mean absolute error by −€85 (−€239 to −€2). On the near-zero
+# accounts whose history was shortened (about 78 of 202 in each fold) the official MAPE rises from 94.9% to 105.9%,
+# while their mean error falls from about €1,520 to €970 per account and day.
 #
-# The gain on the official MAPE is fragile. One account (402) contributes −3.0 points in the October fold, more than
-# the whole mean gain; without it the official MAPE would turn into a small loss. The plots show that the largest
-# gains do not come from a better profile but from a different per-account choice: with the shorter history, accounts
-# 402 and 442 moved from the last balance to zero or a lower profile just before they emptied. The largest losses come
-# from a 90-day profile that repeats a recent peak in the next month (accounts 316 and 21). And some near-zero accounts
-# whose history did not change get slightly worse (104.6% to 107.2%), because the gate of the profile is tuned on all
-# near-zero accounts together, so changing the profile of some moves the gate for all.
+# The plots show the same mechanism as the medians of 4.3. The largest gains come from accounts that moved to a new,
+# higher level (accounts 221, 207 and 420): the profile over 365 days is dominated by the old level near zero and its
+# gate forecasts zero, while the profile on the current regime follows the new level. The largest losses come from
+# accounts whose recent months were high and which fell back towards zero in the next month (accounts 305, 414 and
+# 394): a short history repeats the recent level, and close to zero an over-forecast costs far more than an
+# under-forecast. Of the 311 near-zero cases with a shortened history, 141 improve and 65 get worse, but the losses
+# are larger. And the near-zero accounts whose history did not change get slightly worse (90.4% to 91.2%), because the
+# gate of the profile is tuned on all near-zero accounts together, so changing the profile of some moves the gate for
+# all.
 #
-# We do not adopt it. We keep it as the first candidate to test again if the final evaluation is in euros, where the
-# gain is outside what luck would give, or if the final pipeline (T19) combines several small improvements. We did not
-# try further variants (for instance, keeping the gate tuned on the full-year profile), because each new attempt on
-# the same four folds raises the chance of finding a gain by luck.
+# An earlier run of this notebook, with the per-account choice of section 7.2 still in the base, gave this profile a
+# small average gain (−0.51 points in two folds of four). That gain came from the choice: with the shorter history,
+# two accounts moved from their last balance to zero just before they emptied. Without the choice the gain is gone.
+#
+# We do not adopt it. We keep it as a candidate to test again if the final evaluation is in euros, where its gain is
+# outside what luck would give. We did not try further variants (for instance, keeping the gate tuned on the full-year
+# profile), because each new attempt on the same four folds raises the chance of finding a gain by luck.
 
 # %% [markdown]
 # #### What we take from 4.4
@@ -2892,10 +2906,10 @@ if len(pick):
 # For the ARIMA of the stable accounts the answer is no: the official MAPE does not move (+0.06 points), the error in
 # euros gets worse (+€108) and the gains and losses of individual accounts cancel. A year of history teaches the ARIMA
 # that the balance returns towards its usual level after a salary peak, and a shorter history loses that. For the
-# calendar profile of the near-zero accounts the answer is not yet: every measure improves a little on average, and
-# clearly so on balances of at least €100 and in euros, but it wins in only two of the four folds and its gain on the
-# official MAPE rests on one account. Neither change enters the pipeline; the profile on the current regime is kept as
-# a candidate for an evaluation in euros.
+# calendar profile of the near-zero accounts the answer is also no on the official MAPE: it is worse in all four folds
+# (+1.92 points), because a short history repeats levels that these accounts soon leave, and an over-forecast near
+# zero is expensive. It does better for the typical account and in euros (−€85, with an interval below zero). Neither
+# change enters the pipeline; the profile on the current regime is kept as a candidate for an evaluation in euros.
 #
 # Together with 4.3, this tells us that the models of Sprint 2 already adapt to changes of
 # level on their own. The remaining error of the near-zero accounts comes from the timing of money coming in and going
@@ -2915,8 +2929,7 @@ record_decision("4.4", "T4", "Should the calendar profile of the near-zero accou
                 "rule 12 against the adopted pipeline",
                 f"official MAPE {comp_p.loc['MAPE (official)', 'difference']:+.2f} p.p., MAE "
                 f"{comp_p.loc['MAE (EUR)', 'difference']:+.0f} EUR, folds won {wins_p} of 4",
-                "not adopted: two folds of four and the gain on the MAPE rests on one account; "
-                "candidate for an evaluation in euros")
+                "rejected on the official MAPE (worse in every fold); candidate for an evaluation in euros")
 
 # %% [markdown]
 # ### What we take from section 4
@@ -2925,7 +2938,7 @@ record_decision("4.4", "T4", "Should the calendar profile of the near-zero accou
 # account, with every threshold tested and every rule checked against the series by eye. As inputs to the forecast
 # they change less than we expected. Giving the anomaly groups forecasts of their own makes the official MAPE much
 # worse, because medians over-forecast accounts that have just fallen near zero, and learning only from the current
-# level does not help the ARIMA and helps the profile too little to pass the decision rule. The models of Sprint 2
+# level does not help the ARIMA and makes the profile worse on the official MAPE. The models of Sprint 2
 # already follow the most recent balances, so they adapt to a change of level on their own. What this section changes
 # in the pipeline is that it makes it simpler: the 20% flag and the level-shift guard go, and the drained and stopped
 # accounts get their last balance. The remaining error of the near-zero accounts comes from when money comes in and
@@ -2935,6 +2948,18 @@ record_decision("4.4", "T4", "Should the calendar profile of the near-zero accou
 # ## 5. Unusual days and unusual accounts
 #
 # *Which days and which accounts are unusual, and does cleaning them help the forecast?* (T5 to T8, T23.)
+#
+# This section is still open. We plan two things here. The first is a cleaning rule for isolated jumps: a Hampel
+# filter on the daily changes, vectorised over the accounts × days matrix, that flags a day only when the balance
+# returns to its previous level within a few days. Its share of flagged days would be compared with that of the robust
+# STL of Sprint 1, which flagged about 15% of the days, far too many. Flagged days would be removed from the training
+# history only, never from the window to forecast, and the rule kept only if it passes the decision rule.
+#
+# The second is a short scan of the two kinds of unusual account that leave a clear signature in a daily balance:
+# accounts that drained and stopped, already found in 4.2, and pass-through accounts, where large amounts come in and
+# leave within days. Account 328 is an example of the second kind: in November 2022 about €101,760 came in twice and
+# each time left within a day. Whether such movements are suspicious cannot be told from balances alone, without the
+# transactions behind them.
 
 # %% [markdown]
 # ## 6. The calendar and each account's payday
@@ -3832,27 +3857,25 @@ if RUN_GBM_T11:
 # ### 6.4 Does the payday-aligned profile improve the adopted pipeline?
 #
 # The calendar draft compared the aligned profile with the calendar-day profile on their own, on the near-zero
-# accounts of Sprint 2 (with the 20% flag and both guards). In the pipeline a near-zero account does not simply get
-# the profile: the gate of the profile is tuned on the two windows before the cut, and each account then gets
-# whichever of the guarded profile, zero or the last balance would have done best on those two windows. A better
-# profile only counts where it is chosen. So we put the aligned profile into the adopted pipeline (Sprint 1 segments
-# without the 20% flag, recent-range guard only) and change nothing else. Accounts without a detected payday keep the
+# accounts of Sprint 2 (with the 20% flag and both guards). In the pipeline the profile does not act alone: its gate is
+# tuned on the two windows before the cut, and the recent-range guard keeps it inside the range of the last 30 days.
+# So we put the aligned profile into the adopted pipeline (Sprint 1 segments without the 20% flag, recent-range guard
+# only) and change nothing else. Accounts without a detected payday keep the
 # calendar-day profile, as in the draft.
 
 # %%
 ALIGNED = "adopted pipeline, payday-aligned profile"
-fc_aligned, near_aligned, pick_ref, pick_aln, has_pd = {}, {}, {}, {}, {}
+fc_aligned, near_aligned, has_pd = {}, {}, {}
 for o in TUNING:
     e = cut[o]
     nz = seg_s1[o] == "near-zero / overdraft"
-    F_near, pick_aln[o] = near_forecast(e, nz, ADOPTED_GUARDS, profile=aligned_profile, return_pick=True)
-    _, pick_ref[o] = near_forecast(e, nz, ADOPTED_GUARDS, return_pick=True)
+    F_near = near_forecast(e, nz, ADOPTED_GUARDS, profile=aligned_profile)
     near_aligned[o] = F_near
     fc_aligned[o] = adopted_pipeline(o, near=F_near)
     has_pd[o] = cached_anchor_ids(e) >= 0
     print(f"{fold_name(o)}: aligned profile done ({time.time() - t_start:.0f}s)")
 
-aln_rows, pick_rows = [], []
+aln_rows = []
 for o in TUNING:
     nz = seg_s1[o] == "near-zero / overdraft"
     for name, F in (("adopted pipeline", REFERENCES["adopted pipeline"][o]), (ALIGNED, fc_aligned[o])):
@@ -3862,16 +3885,10 @@ for o in TUNING:
                              **evaluate(actual[o][m], F[m], naive[o][m])})
         aln_rows.append({"fold": fold_name(o), "system": name, "scope": "all accounts, without the largest contributor",
                          "accounts": N_ACC - 1, **metrics_without_top(actual[o], F, naive[o])})
-    for name, pk in (("calendar-day profile", pick_ref[o]), ("payday-aligned profile", pick_aln[o])):
-        pick_rows.append({"fold": fold_name(o), "profile": name,
-                          **{opt: int(((pk == k) & nz).sum()) for k, opt in enumerate(NEAR_OPTIONS)},
-                          "of which with a payday, profile chosen": int(((pk == 0) & nz & has_pd[o]).sum())})
 aln_res = pd.DataFrame(aln_rows)
 display(aln_res.groupby(["scope", "system"], sort=False)[["accounts"] + METRICS].mean().round(2))
 print("Official MAPE by fold, all accounts:")
 display(aln_res[aln_res.scope == "all accounts"].pivot(index="fold", columns="system", values="MAPE (official)").round(1))
-print("Near-zero accounts by the option the per-account choice picked:")
-display(pd.DataFrame(pick_rows).set_index(["fold", "profile"]))
 
 aln_sums = {o: account_sums(actual[o], fc_aligned[o]) for o in TUNING}
 nz_masks = {o: seg_s1[o] == "near-zero / overdraft" for o in TUNING}
@@ -3882,8 +3899,6 @@ display(aln_decision.T.round(2))
 save_result(aln_res, "03_s6_aligned_profile_pipeline", "Payday-aligned profile inside the adopted pipeline against the "
             "adopted pipeline: all measures by tuning fold, on all accounts and on near-zero accounts with and without "
             "a payday", index=False)
-save_result(pd.DataFrame(pick_rows), "03_s6_aligned_profile_choice", "Near-zero accounts by the option chosen per "
-            "account, with the calendar-day and the payday-aligned profile", index=False)
 save_result(aln_decision, "03_s6_aligned_profile_decision", "Rule 12 for the payday-aligned profile inside the adopted "
             "pipeline, with and without the bootstrap interval condition")
 
@@ -3899,14 +3914,14 @@ record_decision("6", "T11", "Does the payday-aligned profile improve the adopted
                 "accepted" if row["accepted (rule 12)"] else "not accepted")
 
 # %% [markdown]
-# The payday-aligned profile is the first change of this sprint that passes the decision rule. Inside the adopted
-# pipeline it lowers the official MAPE by 0.23 points (95% interval −0.37 to −0.08), the median per-account MAPE by
-# 0.75 points, the MAPE on balances of at least €100 by 0.41 points and the mean absolute error by €2, and it wins in
-# all four tuning folds. The gain is small but consistent, and it comes where it should: on the near-zero accounts with
-# a detected payday (about 94 per fold) the official MAPE falls from 111.4% to 110.2% and the median per-account MAPE
-# from 96.2% to 94.5%, while the near-zero accounts without a payday keep the calendar-day profile and do not move. The
-# per-account choice still picks the profile for about 150 of the 200 near-zero accounts, so the better profile does
-# reach the forecast. This confirms, inside the pipeline, what the calendar draft had found for the profile on its own.
+# The payday-aligned profile is the first new forecast of this sprint that passes the decision rule. Inside the
+# adopted pipeline it lowers the official MAPE by 0.24 points (95% interval −0.41 to −0.02), the median per-account
+# MAPE by 1.56 points, the MAPE on balances of at least €100 by 0.51 points and the mean absolute error by €3, and it
+# wins in three of the four tuning folds (in October it is 0.2 points worse). The gain is small but consistent, and it
+# comes where it should: on the near-zero accounts with a detected payday (about 94 per fold) the official MAPE falls
+# from 91.7% to 90.5% and the median per-account MAPE from 95.6% to 93.1%, while the near-zero accounts without a
+# payday keep the calendar-day profile and do not move. This confirms, inside the pipeline, what the calendar draft
+# had found for the profile on its own.
 #
 # We adopt it. From here on, the pipeline with the lowest official MAPE so far, which every later section starts from,
 # is the adopted pipeline of section 3 with the payday-aligned profile for the near-zero accounts. We call it the
@@ -4406,8 +4421,9 @@ if RUN_GBM_T11:
 # profile with a one-day window (T11), and a recurring-debit detector that copes with rounding drift and with debits
 # mixed with other spending on the same day (T12).
 #
-# Three lessons carry forward. The payday-aligned profile is the first change of this sprint that passes the decision
-# rule inside the pipeline (official MAPE −0.23 points, 95% interval −0.37 to −0.08, all four tuning folds), and it
+# Three lessons carry forward. The payday-aligned profile is the first new forecast of this sprint that passes the
+# decision rule inside the pipeline (official MAPE −0.24 points, 95% interval −0.41 to −0.02, three of the four tuning
+# folds), and it
 # is now part of the current best pipeline. Adding the projected recurring debits directly to existing forecasts counts outflows
 # twice, because the historical medians already contain them, and makes the error worse. And in the LightGBM of the
 # volatile accounts neither the aligned profile nor the recurring debits pass the decision rule on their own: the
@@ -4660,15 +4676,15 @@ record_decision("7.1", "T16", "Which threshold of the coefficient of variation s
 
 # %% [markdown]
 # The threshold of 0.5 stays. Run through the same code it reproduces the current best pipeline exactly, and neither
-# 0.3 nor 0.4 passes the decision rule. The threshold of 0.3 moves about 56 accounts per fold and is better on average
-# on every measure: official MAPE −2.13 points (95% interval −5.17 to +0.16), median per-account MAPE −0.55, balances
-# of at least €100 −1.02, and €216 less of mean absolute error, which takes the MASE from 1.28 to 1.13. But it wins in
-# only two folds of four, and almost all of its gain on the official MAPE comes from January 2022 (−7.56 points, against
-# +0.48 in September, −1.47 in October and +0.02 in November). Reading November as a tie so that 0.3 would pass would
-# mean choosing how to read the rule after seeing the result, so we do not. The threshold of 0.4 moves about 25
-# accounts, lowers the official MAPE by 1.25 points, also in two folds of four, and makes the typical account worse
-# (+0.32). Both stay as candidates for the final combination of section 8, where several small gains are tested
-# together.
+# 0.3 nor 0.4 passes the decision rule. The threshold of 0.3 moves about 56 accounts per fold. On average it lowers
+# the official MAPE by 2.13 points (95% interval −5.17 to +0.16), the MAPE on balances of at least €100 by 1.02 points
+# and the mean absolute error by €216, which takes the MASE from 1.31 to 1.15, and it leaves the median per-account
+# MAPE where it was (+0.02). But it wins in only two folds of four, and almost all of its gain on the official MAPE
+# comes from January 2022 (−7.56 points, against +0.48 in September, −1.47 in October and +0.02 in November). Reading
+# November as a tie so that 0.3 would pass would mean choosing how to read the rule after seeing the result, so we do
+# not. The threshold of 0.4 moves about 25 accounts, lowers the official MAPE by 1.25 points, also in two folds of
+# four, and makes the typical account slightly worse (+0.09). Both stay as candidates for the final combination of
+# section 8, where several small gains are tested together.
 #
 # One part of the result does not fit what we saw account by account. In every band below 0.5 the ARIMA was closer in
 # euros than the LightGBM, so sending those accounts to the LightGBM should cost euros, and yet the threshold of 0.3
@@ -4787,13 +4803,13 @@ record_decision("7.1", "T16", "Should the LightGBM of the volatile accounts be t
 # volatile already about €261 closer on average, in three folds of four, at a cost of half a point of official MAPE
 # (+0.52).
 #
-# Training the LightGBM on all positive accounts without moving the threshold confirms it, and shows the price. The mean
-# absolute error falls by €484 and the MASE from 1.28 to 1.00, so for the first time the pipeline is as good as the
-# last balance in euros; on the volatile accounts alone the error falls by about €1,508. But the official MAPE rises by
-# 0.96 points (95% interval −0.00 to +2.03), the typical account gets worse (+0.47), and the change wins in one fold of
-# four, so it does not pass the decision rule. With the threshold at 0.3 as well, every measure improves on average
-# (official MAPE −1.69 points, typical account −0.93, mean absolute error −€440), but again in one fold of four, with
-# the gain coming from January.
+# Training the LightGBM on all positive accounts without moving the threshold confirms it, and shows the price. The
+# mean absolute error falls by €484 and the MASE from 1.31 to 1.02, close to the last balance in euros; on the
+# volatile accounts alone the error falls by about €1,508. But the official MAPE rises by 0.96 points (95% interval
+# −0.00 to +2.03), the typical account gets worse (+0.81), and the change wins in one fold of four, so it does not
+# pass the decision rule. With the threshold at 0.3 as well, the official MAPE and the error in euros improve on
+# average (−1.69 points, −€440) and the typical account does not move (−0.01), but again in one fold of four, with the
+# gain coming from January.
 #
 # The official MAPE and the error in euros pull the LightGBM in different directions. Calmer accounts in the training
 # set teach it to stay close to the balance in euros, while the official MAPE rewards the days when the balance is low.
@@ -4802,10 +4818,176 @@ record_decision("7.1", "T16", "Should the LightGBM of the volatile accounts be t
 # of 0.3 and 0.4.
 
 # %% [markdown]
+# ### 7.2 Which Sprint 2 pipeline do we start from? (T21)
+#
+# Every comparison of this sprint is made against a pipeline inherited from Sprint 2, so the inheritance has to be
+# right. Notebook 02 (section 13) reported its pipeline at 464% official MAPE over five folds, against 736% for the last
+# balance, with a median per-account MAPE of 72.4% against 68.1% and a WAPE of 17% against 12%: it was accepted
+# against the zero forecast only, not against the last balance. Those numbers stand.
+#
+# Notebook 02 also measured a per-account choice for the near-zero accounts: on the two windows before the cut each
+# account gets whichever of the guarded profile, zero or its last balance would have done best. The choice improved the
+# typical account and cost official MAPE in every fold, so notebook 02 did not accept it and carried forward the version
+# without it. An earlier run of this notebook rebuilt the Sprint 2 pipeline with the choice by mistake, and every
+# pipeline of sections 3 to 7 inherited it. We found it here, while reconciling the numbers of Sprint 2, and corrected
+# it at the source: section 3 now rebuilds the Sprint 2 pipeline without the choice, as notebook 02 left it, and every
+# comparison of this notebook was run again on that base.
+#
+# We now measure the choice once more, as a candidate against the current best pipeline. We rebuild both versions of
+# the Sprint 2 pipeline, and we give the near-zero accounts of the current best pipeline the per-account choice, with
+# nothing else changed.
+
+# %%
+s2_with_choice = {o: pipeline(o, seg_s2[o], GUARDS_ON,
+                              near=near_forecast(cut[o], seg_s2[o] == "near-zero / overdraft", GUARDS_ON, choice=True))
+                  for o in TUNING}
+near_choice_aln, pick_choice = {}, {}
+for o in TUNING:
+    near_choice_aln[o], pick_choice[o] = near_forecast(cut[o], seg_s1[o] == "near-zero / overdraft", ADOPTED_GUARDS,
+                                                       profile=aligned_profile, return_pick=True, choice=True)
+best_with_choice = {o: best_pipeline(o, near=near_choice_aln[o]) for o in TUNING}
+
+T21_SYSTEMS = {"naive (last value)": naive,
+               "Sprint 2 pipeline, without the per-account choice (section 3, as notebook 02 left it)":
+                   REFERENCES["Sprint 2 pipeline"],
+               "Sprint 2 pipeline, with the per-account choice": s2_with_choice,
+               "current best pipeline (without the per-account choice)": best_fc,
+               "current best pipeline with the per-account choice": best_with_choice}
+t21_rows = []
+for name, F in T21_SYSTEMS.items():
+    for o in TUNING:
+        t21_rows.append({"system": name, "fold": fold_name(o), "version": "all accounts",
+                         **evaluate(actual[o], F[o], naive[o])})
+        t21_rows.append({"system": name, "fold": fold_name(o), "version": "without the largest contributor",
+                         **metrics_without_top(actual[o], F[o], naive[o])})
+t21_res = pd.DataFrame(t21_rows)
+for v in ("all accounts", "without the largest contributor"):
+    print(f"=== {v} (mean over the four tuning folds) ===")
+    display(t21_res[t21_res.version == v].groupby("system", sort=False)[METRICS].mean().round(2))
+print("Official MAPE by fold, all accounts:")
+display(t21_res[t21_res.version == "all accounts"].pivot(index="fold", columns="system", values="MAPE (official)")
+        .round(1))
+save_result(t21_res, "03_s7_t21_references", "Last value, the Sprint 2 pipeline without and with the per-account "
+            "choice and the current best pipeline without and with it: all measures by tuning fold, with and without "
+            "the largest contributor", index=False)
+
+wc_sums = {o: account_sums(actual[o], best_with_choice[o]) for o in TUNING}
+t21_decision = pd.DataFrame([
+    decide("current best pipeline with the per-account choice", wc_sums, best_sums),
+    decide("current best pipeline with the per-account choice (near-zero accounts)", wc_sums, best_sums, nz_masks),
+]).set_index("candidate")
+print("With the choice, against the current best pipeline (negative is better):")
+display(t21_decision.T.round(2))
+save_result(t21_decision, "03_s7_t21_per_account_choice_decision", "Rule 12 for adding the per-account choice to "
+            "the current best pipeline, on all accounts and on the near-zero accounts")
+
+# %% [markdown]
+# Where does the difference come from? Only the near-zero accounts for which the choice picks zero or the last
+# balance can move, so we compare, account by account, their MAPE with and without the choice.
+
+# %%
+pc_rows = []
+for o in TUNING:
+    nz = seg_s1[o] == "near-zero / overdraft"
+    m_with = mape_per_account(actual[o], best_with_choice[o])
+    m_without = mape_per_account(actual[o], best_fc[o])
+    for i in np.where(nz & (pick_choice[o] != 0))[0]:
+        pc_rows.append({"fold": fold_name(o), "account": bal.index[i], "option chosen": NEAR_OPTIONS[pick_choice[o][i]],
+                        "MAPE with the choice": m_with[i], "MAPE without the choice": m_without[i],
+                        "contribution to the official MAPE (p.p.)": (m_with[i] - m_without[i]) / N_ACC})
+pc = pd.DataFrame(pc_rows)
+pc["better with the choice"] = pc["MAPE with the choice"] < pc["MAPE without the choice"]
+print("Near-zero accounts whose option would be zero or the last balance, by fold and option:")
+display(pc.groupby(["fold", "option chosen"]).agg(
+    accounts=("account", "size"), better_with_the_choice=("better with the choice", "mean"),
+    median_with=("MAPE with the choice", "median"), median_without=("MAPE without the choice", "median"),
+    official_MAPE_effect=("contribution to the official MAPE (p.p.)", "sum")).round(2))
+print("The ten account-folds where the choice would cost the most official MAPE:")
+display(pc.sort_values("contribution to the official MAPE (p.p.)", ascending=False).head(10).round(2))
+save_result(pc, "03_s7_t21_per_account_choice_accounts", "Near-zero accounts for which the per-account choice would "
+            "pick zero or the last balance: per-account MAPE with and without the choice, by tuning fold", index=False)
+
+fig, ax = plt.subplots(figsize=(7.5, 6.5))
+for opt, colour in (("zero", "tab:orange"), ("last value", "tab:blue")):
+    d = pc[pc["option chosen"] == opt]
+    ax.scatter(d["MAPE without the choice"].clip(1, 1e4), d["MAPE with the choice"].clip(1, 1e4), s=14, alpha=0.6,
+               color=colour, label=f"choice picks {opt} ({len(d)} account-folds)")
+ax.plot([1, 1e4], [1, 1e4], color="grey", lw=0.8)
+ax.set(xscale="log", yscale="log", xlabel="per-account MAPE without the choice (guarded profile), %",
+       ylabel="per-account MAPE with the choice, %",
+       title="Below the line the choice helps, above it the choice costs")
+ax.legend(fontsize=8)
+plt.tight_layout()
+save_figure(fig, "03_s7_t21_per_account_choice")
+plt.show()
+
+t21 = t21_decision.iloc[0]
+record_decision("7.2", "T21", "Should the near-zero accounts get the per-account choice between the guarded profile, "
+                "zero and the last balance?",
+                "without the choice (as notebook 02 left it, the base of this notebook) vs with it (the base of an "
+                "earlier run, by mistake)", "rule 12 against the current best pipeline",
+                f"with the choice: official MAPE {t21['MAPE (official): difference']:+.2f} p.p. (without the top "
+                f"account {t21['MAPE (official), without top account: difference']:+.2f}), median per-account "
+                f"{t21['median per-account MAPE: difference']:+.2f}, MAE {t21['MAE (EUR): difference']:+.0f} EUR, "
+                f"folds won {t21['folds won']}",
+                "accepted" if t21["accepted (rule 12)"] else "not adopted: does not pass rule 12; the base stays "
+                "without the choice, as in notebook 02")
+
+# %% [markdown]
+# The reconstruction holds: without the choice, the Sprint 2 pipeline gives 82.9%, 75.9%, 83.3% and 2,001.0% on the
+# four tuning folds, the numbers of notebook 02. On this base no decision of sections 4 to 7 changed. The guards and
+# the payday-aligned profile pass the rule more clearly than before, and the profile on the current regime, which
+# looked promising with the choice, turns worse on the official MAPE.
+#
+# Adding the per-account choice to the current best pipeline raises the official MAPE by 10.6 points (95% interval
+# +6.0 to +16.1), by the same amount without the largest contributor of each fold, and does worse in all four folds;
+# it also raises the MAPE on balances of at least €100 by 1.5 points. It lowers the median per-account MAPE by 2.7
+# points and the mean absolute error by €79. It does not pass rule 12, so the base stays without it, as notebook 02
+# decided.
+#
+# The accounts show why. In each fold the choice would give about 30 near-zero accounts their last balance and about
+# 18 the forecast zero. Zero almost never beats the guarded profile (in 0% to 11% of the cases), but it costs little.
+# The last balance is a bet: it wins for about half of those accounts, and for them it helps a lot (in January their
+# median MAPE falls from 95% to 72%), but when it loses it loses heavily. An account that was flat for two months
+# falls close to zero, and a forecast of its old balance costs thousands of percent (account 412: 2,990% against 97%
+# with the profile). Two windows of history cannot tell a reliably flat account from one that was flat by chance, as
+# notebook 02 had already found. Inside the near-zero group the choice does not even help the typical account (+0.6
+# points); its gain on the median over all accounts comes mostly from near-zero accounts that the last balance takes
+# below the overall median of about 70%, while with the profile they sit near 100%.
+#
+# The current best pipeline is therefore the pipeline of section 6 without the per-account choice: official MAPE
+# 561.9% (69.7% without the largest contributor of each fold), median per-account MAPE 70.0%, MAE €3,071 and MASE
+# 1.31. If the final evaluation turns out to be in euros, or the typical account weighs more than the official MAPE,
+# the choice is the trade-off to revisit, ideally with a longer record before an account is given its last balance.
+
+# %% [markdown]
+# ### 7.3 Still open in this section
+#
+# Two pieces of section 7 are not done yet. The first is new features for the LightGBM of the volatile accounts (T15),
+# where we expect the largest remaining gain. The plan is to test four groups of features, one group at a time against
+# the current best pipeline with the decision rule, to add the best group that passes and to test the others again on
+# top of it, so that a feature does not get in by luck among many tries. The groups are the payday clock (days since
+# the last expected payday, days to the next one, whether the account has a payday, and the payday-aligned profile
+# next to the calendar-day one), the calendar (business day, business days to the end of the month, the rule of the
+# 8th), the speed of spending since the last payday, and two cheap measures of a change of level (the median of the
+# last 30 days over the median of the year, and the share of the last 90 days below a tenth of the yearly median).
+#
+# The second is a SARIMAX with calendar regressors for the stable accounts (T24), which would tell whether the ARIMA
+# misses the monthly cycle. The diagnostics of the ARIMA residuals (T13) and the prediction intervals (T25) are left
+# for the final submission.
+
+# %% [markdown]
 # ## 8. The final pipeline and the reserved fold
 #
 # *How well does the final pipeline forecast, overall, by group and for the unusual accounts, in percent and in euros?*
 # (T19, T22, T25.) This is the only section that reads the reserved fold.
+#
+# This section is still open. It will put together the changes that passed the decision rule and test, alone and
+# together, the small candidates kept along the way: the thresholds of 0.3 and 0.4 for the coefficient of variation,
+# the LightGBM trained on all positive accounts, and whatever passes in 7.3. It will repeat the test of the guards on
+# the final pipeline, read the reserved fold once and report it as it comes out, and give the error by segment and by
+# anomaly group of 4.3, in percent and in euros, with a reading of what the official MAPE does and does not measure on
+# the near-zero accounts. The same pipeline then gives the forecasts for January 2023.
 
 # %% [markdown]
 # ## 9. What we tried, and why we chose what we chose

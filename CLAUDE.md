@@ -14,10 +14,11 @@ Master's course project (EQC, FEP × Millennium BCP): forecast each account's da
 ## Notebook workflow
 1. Develop as a percent-format script `notebooks/NN_name.py` (`# %%` code cells, `# %% [markdown]` text cells).
 2. Run it as a script on the small dataset, then medium.
-3. Build the notebook: `.venv\Scripts\jupytext --to ipynb notebooks/NN_name.py`
-4. Verify it runs headless and save outputs: `.venv\Scripts\jupyter nbconvert --to notebook --execute --inplace notebooks/NN_name.ipynb`
+3. Build and run the notebook in one step (macOS/Linux, from the project root):
+   `source .venv/bin/activate` then `jupytext --to ipynb --execute --set-kernel eqc-case-study-iii notebooks/NN_name.py`
+   (on Windows: `.venv\Scripts\activate`, same `jupytext` command).
 The `.py` is the source of truth; never hand-edit the `.ipynb`.
-Execution needs the venv kernel: add `--ExecutePreprocessor.kernel_name=eqc-case-study-iii` (registered user kernel; the default `python3` kernel is the system Python without the deps).
+Execution needs the venv kernel `eqc-case-study-iii` (registered user kernel; the default `python3` kernel is the system Python without the deps). Notebook 03 takes about 11 minutes on the medium dataset.
 
 ## Saved results (read these instead of re-running notebooks)
 Each sprint notebook writes every analysis table to `data/sprintN/` via `save_result()`:
@@ -33,13 +34,13 @@ Each sprint notebook writes every analysis table to `data/sprintN/` via `save_re
 
 ## Environment
 - Python 3.13 venv in `.venv` (Python 3.14 is the system default — don't use it; some TS libraries lag). Pinned deps in `requirements.txt`.
-- Windows dev machine (PowerShell / Git Bash); final runs on Linux ARM64 — avoid Windows-only paths (use `pathlib`, relative paths).
+- Development on macOS (Windows also works with the commands above); final runs on Linux ARM64 — avoid OS-specific paths (use `pathlib`, relative paths).
 
 ## Course methods (use their vocabulary)
 EDA for time series; stationarity (ADF/KPSS) and ACF/PACF; decomposition and smoothing (STL, exponential smoothing); AR/ARMA/ARIMA/SARIMA and forecasting with SARIMA; multivariate time series; ML for time series.
 
 ## Schedule
-Sprint 1 Data Preparation — 2026-11-19 · Sprint 2 Modelling — 2026-11-26 · Sprint 3 Anomalies + Optimizations — 2026-12-03 · Final submission — 2026-12-17.
+Sprint 1 Data Preparation — 2026-11-19 · Sprint 2 Modelling — 2026-11-26 · Sprint 3 Anomalies + Optimizations — 2026-12-10 (postponed from 2026-12-03) · Final submission — 2026-12-17.
 
 ## Related repo
 Previous course projects: GitHub `therealblitz00/ECQ` (branches `Projeto-I`, `parfois`; old branches archived as `archive/*` tags — never delete those tags).

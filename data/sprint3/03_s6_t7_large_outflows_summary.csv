@@ -1,0 +1,8 @@
+metric,scope,n,p25,p50,p75,p90,p95,max
+rate_p99_raw_yr,all accounts,500,1.057,1.409,1.762,2.114,2.114,2.475
+rate_p99_disc_yr,all accounts,500,0.705,1.057,1.409,1.762,2.114,2.475
+rate_p95_disc_yr,all accounts,500,1.409,4.228,6.236,7.751,8.808,10.922
+median_disc_p99_eur,all accounts,455,597.025,1238.75,3378.81,10563.092,20020.758,1343870.15
+rate_p99_disc_yr,segment: near-zero / overdraft,199,1.057,1.07,1.409,1.762,1.826,2.475
+rate_p99_disc_yr,segment: stable positive,138,0.352,0.705,1.057,1.409,1.762,2.466
+rate_p99_disc_yr,segment: volatile positive,163,1.057,1.409,1.762,2.114,2.114,2.466

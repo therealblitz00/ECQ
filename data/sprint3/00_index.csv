@@ -35,6 +35,11 @@ file,description,rows,columns
 03_s4_regime_profile_bootstrap.csv,Calendar profile on the current regime minus the adopted pipeline: difference and 95% bootstrap interval by measure,10,5
 03_s4_regime_profile_decision.csv,"Rule 12 for the calendar profile on the current regime, with and without the bootstrap interval condition",2,3
 03_s4_regime_profile_per_account.csv,Near-zero accounts with a shortened history: share of the official MAPE difference (candidate minus reference) by fold,311,4
+03_s5_t5_hampel_grid.csv,"T5 Hampel + reversion parameter grid up to 2022-11-01: flagged days, share of observed days, accounts",24,7
+03_s5_t6_anomaly_scores.csv,"T6 causal features, Isolation Forest and LOF scores at 2022-11-01",500,15
+03_s5_t6_top10_inspection.csv,T6 top 10 anomalous accounts at 2022-11-01 for inspection,10,15
+03_s5_t6_matrix_profile_sample.csv,T6 30-day matrix profile motifs and discords on fixed sample of <= 100 accounts,100,5
+03_s5_t8_typology_observability.csv,T8 observability audit of all 14 project typologies against daily closing balances,14,3
 03_s6_calendar_table.csv,"Shared daily calendar table (2020-01-01 to 2023-01-31): business days, holidays, bday_to_end, day-8 rule, extra months",1127,16
 03_s6_calendar_table_check.csv,Observed share changing and large-inflow share across calendar table flags,6,2
 03_s6_payday_event_comparison.csv,"Tuning-cut mean: top monthly inflow vs any large inflow across thresholds, with middle-of-month chance control",8,3
@@ -54,6 +59,11 @@ file,description,rows,columns
 03_s6_recurring_debits_direct_bootstrap.csv,T12 Test A paired bootstrap 95% CI,6,5
 03_s6_recurring_debits_gbm.csv,T12 Test B: Volatile LightGBM with vs without T12 recurring-debit features across 4 tuning folds,8,12
 03_s6_recurring_debits_gbm_bootstrap.csv,T12 Test B paired bootstrap 95% CI (GBM aligned + T12 minus T11),12,6
+03_s6_t7_large_outflows.csv,T7 per-account discretionary outflow rates excluding T10/T12 windows (2022-11-01),500,15
+03_s6_t7_large_outflows_summary.csv,T7 quantile summary by book and Sprint 1 segment (2022-11-01),7,9
+03_s6_t8_typology_counts.csv,T8 balance-observable typology counts at 2022-11-01 and 2022-12-01,2,10
+03_s6_t8_passthrough_sensitivity.csv,T8 pass-through threshold sensitivity across min inflow and max reversion days,12,5
+03_s6_t8_flagged_accounts.csv,T8 manual-inspection table of top drained-and-stopped and pass-through cases (2022-12-01),21,13
 03_s7_arima_vs_lightgbm_per_account.csv,Every positive account and tuning fold: coefficient of variation and the error of the ARIMA and of the LightGBM,1193,11
 03_s7_arima_vs_lightgbm_by_cv.csv,"By band of the coefficient of variation: official MAPE of both models, difference with bootstrap interval, folds won, median per-account and euro differences",9,10
 03_s7_arima_vs_lightgbm_by_cv_and_fold.csv,Official MAPE difference (LightGBM - ARIMA) by band of the coefficient of variation and tuning fold,9,4
@@ -65,4 +75,23 @@ file,description,rows,columns
 03_s7_t21_references.csv,"Last value, the Sprint 2 pipeline without and with the per-account choice and the current best pipeline without and with it: all measures by tuning fold, with and without the largest contributor",40,11
 03_s7_t21_per_account_choice_decision.csv,"Rule 12 for adding the per-account choice to the current best pipeline, on all accounts and on the near-zero accounts",2,10
 03_s7_t21_per_account_choice_accounts.csv,"Near-zero accounts for which the per-account choice would pick zero or the last balance: per-account MAPE with and without the choice, by tuning fold",199,7
-03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",10,7
+03_s7_t13_arima_residuals.csv,"T13 per-account ARIMA residual diagnostics (Ljung-Box, Jarque-Bera, skew, kurtosis)",138,14
+03_s7_t13_arima_residuals_summary.csv,T13 aggregate pass rates and tail statistics on stable accounts,1,7
+03_s7_t15_gbm_stepwise.csv,T15 forward stepwise Rule 12 decisions on all accounts vs base LightGBM,5,10
+03_s7_t15_gbm_volatile_segment.csv,T15 comparison strictly inside the volatile positive segment,5,10
+03_s7_t15_feature_importance.csv,T15 LightGBM gain and split importances across all 4 causal feature groups (2022-11-01),30,3
+03_s7_t24_sarimax_decision.csv,T24 Rule 12 comparison of SARIMAX variants vs current best ARIMA across all accounts and stable positive,6,10
+03_s7_t24_sarimax_by_fold.csv,T24 per-fold stable-positive metrics for SARIMAX variants,12,11
+03_s7_t23_twostep_decision.csv,T23 re-test of six two-step near-zero configs vs payday-aligned profile,12,12
+03_s7_t23_autots_decision.csv,T23 re-test of automatic tsfresh-style features under €1 offset,2,11
+03_s7_t23_dormant_audit.csv,T23 dormant segment account-fold counts across activity thresholds,4,6
+03_s8_combination_metrics.csv,Mean tuning-fold metrics for Section 8 pipeline combinations,8,8
+03_s8_final_combination.csv,Rule 12 comparison of Section 8 pipeline combinations vs Section 6 current best,7,10
+03_s8_final_guard_retest.csv,T3 guard re-test on the locked final pipeline across 4 tuning folds,3,10
+03_s8_euro_alternatives.csv,Official MAPE vs euro-oriented alternatives across 4 tuning folds,5,8
+03_s8_reserved_fold_overall.csv,Reserved fold (2022-12-02) overall comparison with and without top contributor,8,11
+03_s8_reserved_fold_offset.csv,"Reserved fold official MAPE under offsets 0.5, 1.0 and 5.0 EUR",4,3
+03_s8_reserved_fold_by_segment.csv,Reserved fold error by Sprint 1 segment in percent and euros,12,11
+03_s8_reserved_fold_by_anomaly_group.csv,Reserved fold error by section 4.3 anomaly group in percent and euros,28,11
+03_s8_t22_near_zero_audit.csv,"T22 business audit of near-zero accounts: MAPE, euro errors, sign match, overdraft detection, exact-zero share",6,13
+03_s9_decision_table.csv,"Every choice of notebook 03: alternatives, criterion, result and decision",20,7

@@ -1,0 +1,5 @@
+activity_threshold,account_folds,last_MAPE,aligned_MAPE,last_MAE,aligned_MAE
+0.05,0,,,,
+0.1,3,104.78,103.78,6.51,8.4
+0.15,4,78.58,97.09,4.88,7.14
+0.2,7,362.81,85.98,297.66,297.38

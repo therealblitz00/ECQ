@@ -1,0 +1,4 @@
+candidate,folds won,MAPE (official): difference,"MAPE (official), without top account: difference",median per-account MAPE: difference,MAPE |actual|>=100: difference,MAE (EUR): difference,official MAPE: ci95 low,official MAPE: ci95 high,accepted (rule 12),accepted (rule 12 with the interval)
+final pipeline with no guards vs recent-range only,0 of 4,0.2592103666640355,0.25972982631673247,1.2262573579149425,0.3744345617478242,2.738892999999962,-0.036422811424582674,0.5238342149922236,False,False
+final pipeline with both guards (recent-range + level-shift) vs recent-range only,1 of 4,0.30015984693229925,0.30076136967170797,0.6744225910828199,0.36273064415833645,2.4075624305557994,-0.010115034115005354,0.6150209147090773,False,False
+final pipeline with level-shift guard only vs recent-range only,0 of 4,0.5666459604069303,0.567781523454066,2.090729664985057,0.6720215802699538,4.233927930555353,0.17307479127260736,0.9529842692120989,False,False

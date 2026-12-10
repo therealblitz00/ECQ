@@ -1,0 +1,15 @@
+typology,observability,balance_signature_and_limits
+account draining,Directly scannable,Sharp multi-day drop leaving <=10% of trailing balance (or <0) followed by sustained inactivity or reduced activity (crosses with 4.2)
+pass-through / money mules,Directly scannable,Off-payday large inflow followed within 1-2 days by an equivalent outflow returning near pre-inflow balance or draining the account
+reactivated dormant accounts,Directly scannable,Long flat stretch (>=90 zero-change days) followed by renewed multi-day activity or a material balance jump
+unexplained inflows,Directly scannable (proxy),Large inflows outside detected T10 payday anchors and July/December bonus months (lawful origin cannot be verified without metadata)
+weekend movements,Directly scannable,Non-zero balance changes on Saturdays/Sundays after the Sprint 1 calendar realignment
+change of pattern,Directly scannable,Persistent level or variance regime break (PELT change points of section 4.1)
+bust-out,Partial proxy only,"Sustained deep overdraft without recovery; balances show deep negative streaks, not credit-limit abuse or external defaults"
+structuring,Partial proxy only,"Repeated off-payday inflows just under €10k (€9,000-€9,999) or round €100 multiples; multiple same-day deposits merge in net daily balances"
+fabricated amounts,Not observable cleanly,Benford/cent forensics in Sprint 1 found natural digits; per-account fabrication requires individual transaction records
+transfers and cycles between accounts,Not observable cleanly,Sprint 1 permutation tests showed exact daily opposite-sign matches match chance level; transfers mix inside net daily closes
+salami slicing,Not observable,Tiny fractional skimming is drowned inside ordinary daily card and ATM net noise
+funnel accounts,Not observable,"Many small inflows followed by one wire require gross credit/debit counts and counterparty diversity, not net daily balances"
+kiting,Not observable,Intra-day cheque float timing across institutions leaves zero trace in settled closing balances
+pension / payroll fraud,Not observable,"Beneficiary age, employer, and identity are absent from anonymous balance series"

@@ -1,0 +1,2 @@
+dataset,cut_date,backend,n_accounts,pct_pass_lb7,pct_pass_lb14,pct_pass_jb,pct_pass_both_14,median_skew,median_excess_kurt,min_excess_kurt,max_excess_kurt,median_zero_resid_share_pct
+medium-dataset.csv,2022-11-01,statsmodels AICc grid,138,84.78260869565217,76.81159420289855,0.0,0.0,3.702093643223177,98.99921971531302,5.924258177730778,855.3162277563947,0.0

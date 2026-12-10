@@ -1,3 +1,3 @@
 candidate,folds won,MAPE (official): difference,"MAPE (official), without top account: difference",median per-account MAPE: difference,MAPE |actual|>=100: difference,MAE (EUR): difference,official MAPE: ci95 low,official MAPE: ci95 high,accepted (rule 12),accepted (rule 12 with the interval)
-current best pipeline with the per-account choice,0 of 4,10.640168690519882,10.661491673867474,-2.6529006820486227,1.4916155367641188,-79.39168600000016,5.96927458986364,16.089049220220463,False,False
+current best pipeline with the per-account choice,0 of 4,10.640168690519712,10.661491673867477,-2.6529006820486227,1.491615536764117,-79.39168599999965,5.969274589863623,16.089049220220733,False,False
 current best pipeline with the per-account choice (near-zero accounts),0 of 4,26.319153943898666,17.788950321779406,0.6257829833756929,4.97035897968944,-195.60919261066283,14.928028792661967,38.83312078037318,False,False

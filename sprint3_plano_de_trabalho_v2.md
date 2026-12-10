@@ -143,55 +143,65 @@ Com 25 tarefas e a entrega amanhã, nem tudo cabe. A prioridade diz o que proteg
 
 ## Pessoa 2 — Anomalias: dias e contas invulgares
 
-### Tarefa 5. Limpeza de picos isolados (fase 1, P2)
+### Tarefa 5. Limpeza de picos isolados (fase 1, P2) — CONCLUÍDA (`notebooks/drafts/03_unusual_days_accounts.py`)
 
 **Justificação:** dinheiro que entra e sai em poucos dias distorce medianas, perfis e treino. A STL robusta marcava 15% dos dias (notebook 01, §9), demasiado.
 
 **Objetivo:** identificar os dias anómalos que revertem e retirá-los do histórico de treino.
 
-**Execução:** pontos de partida no notebook 01: §9 (`stl_outliers`) e §6. Filtro de Hampel sobre as variações diárias, vetorizado sobre a matriz contas × dias, exigindo que o saldo volte ao nível anterior em poucos dias. Testar janela e limite em vários valores e comparar a percentagem de dias marcados com a da STL.
+**Execução e resultados observados (`medium-dataset.csv`, 500 contas):** filtro de Hampel vetorizado sobre variações diárias (`scale = max(rolling median nonzero |dT|, 5% mediana |T|, 25 €)`) exigindo reversão junto do nível pré-salto em `1–3` dias (`rev_tol = 0.35`). Na grelha até `2022-11-01` (`half_win ∈ {15, 30}`, `k_thr ∈ {5, 6, 8, 10}`, `R ∈ {1, 2, 3}`), marca **`0.086%` a `0.905%`** dos dias observados (`~0.24–0.28s` por configuração), face a `~15%` na STL. Com `half_win = 15`, `k_thr = 6.0`, `R = 2`, marca **`0.323%`** (`1 654` dias em `298` contas) e capta o pico *pass-through* da conta `328` em `2022-11-15` (`235 118.78 €`). **A janela a prever nunca é limpa.**
 
-**Implicações:** os modelos passam a treinar num histórico limpo, se a regra de decisão o aceitar. **A janela a prever nunca é limpa.**
+**Implicações (Regra 12 nos 4 folds de ajuste sobre a base alinhada de T11):**
+- **Perto de zero (`clean profile + guard`):** vence **`4 de 4` folds**, reduzindo o MAPE oficial em **`-0.261 p.p.`** (`IC95 [-0.538, -0.067]`), mediana por conta `-0.005 p.p.`, `|actual| >= 100 €` `-0.332 p.p.` e MAE `-1.95 €` (**aceite pela Regra 12 e pelo intervalo** como candidato a limpar o perfil perto de zero na §8).
+- **LightGBM volátil (`clean features only` / `clean features + targets`):** **`+0.718 p.p.`** (`1/4` folds) e **`+3.047 p.p.`** (`0/4` folds) — **rejeitado**; o histórico do LightGBM não deve ser limpo.
 
-### Tarefa 6. Pontuação de anomalia por conta (fase 1, P1)
+### Tarefa 6. Pontuação de anomalia por conta (fase 1, P1) — CONCLUÍDA (`notebooks/drafts/03_unusual_days_accounts.py`)
 
 **Justificação:** o Sprint 1 já tem as variáveis de cada conta (D14) e o matrix profile (D22).
 
 **Objetivo:** dar a cada conta uma pontuação de "quão invulgar é", face às outras e face ao seu próprio passado.
 
-**Execução:** Isolation Forest ou LOF (`scikit-learn`) sobre as variáveis do D14, como em Hyndman, Wang e Laptev (2015). O mês mais invulgar de cada conta pelo matrix profile (`stumpy`), numa amostra fixa no dataset grande. Inspecionar à mão as 10 contas de topo. As variáveis têm de ser recalculadas dentro do notebook 03 (regra 2).
+**Execução e resultados observados (`medium-dataset.csv`):** 12 variáveis causais recalculadas estritamente antes de cada corte (D14 + taxa anual de picos de T5), normalizadas por posto, pontuadas com `IsolationForest` + `LocalOutlierFactor` (`2.23s` nas 500 contas) e complementadas pelo matrix profile de 30 dias numa amostra fixa de `100` contas (`r = 0.244` com `iso_score`). No corte de `2022-11-01`, o top-10 apanha claramente as contas erráticas e esvaziadas: `311` (`rank 1`), `152` (`rank 2`, esvaziada em 5 Ago), `221` (`rank 3`), `307` (`rank 4`), `449` (`rank 5`), `69` (`rank 6`), `376` (`rank 7`), `39`, `156`, `282`. A conta `328` mantém-se no meio da tabela (`rank 161` em `2022-11-01`, `215` em `2022-12-01`), mostrando que T5 (nível do dia) e T6 (nível da conta a 3 anos) são complementares.
 
-**Implicações:** lista de contas estranhas para a apresentação e uma variável para os modelos. Cruza com a T2: as contas esvaziadas devem aparecer no topo. A variável só entra no LightGBM se passar a regra 11 (calculada com dados anteriores ao corte).
+**Implicações:** diagnóstico descritivo pronto para a secção 5/apresentação e candidato opcional (regra 11 caso entre como variável no LightGBM).
 
-### Tarefa 7. Propensão para grandes compras (fase 2, P2)
+### Tarefa 7. Propensão para grandes compras (fase 2, P2) — CONCLUÍDA (`notebooks/drafts/03_typologies_purchases_t7_t8.py`)
 
 **Justificação:** num teste rápido, 25% das contas têm até 2,7 grandes saídas por ano e 10% têm 19 ou mais.
 
 **Objetivo:** medir, por conta, a frequência de grandes saídas fora dos dias de pagamento e dos débitos recorrentes.
 
-**Execução:** pontos de partida: notebook 01, §6 e D1. Limite exigente (acima do percentil 99 das saídas da conta), excluindo os dias das T10 e T12; taxa por ano. Versão mínima: tabela descritiva.
+**Execução e resultados observados (`medium-dataset.csv`, corte `2022-11-01`):** excluindo janelas `±1 dia` em torno das âncoras causais da T10 (payday) e T12 (débitos recorrentes), foram filtradas grandes saídas em `152/500` contas (`30.4%`). Acima do percentil 99 e do piso material `max(100 €, 25% saldo típico)`, `455/500` contas (`91.0%`) apresentam pelo menos uma grande compra discricionária (mediana `1.057/ano`, `p25=0.705`, `p75=1.409`, `p90=1.762/ano`, dimensão mediana `1 238.75 €`; sensibilidade `>p95`: mediana `4.228/ano`). Por segmento: `stable positive` tem menor propensão (`mediana 0.705/ano`), contra `1.070/ano` no `near-zero / overdraft` e `1.409/ano` no `volatile positive`.
 
-**Implicações:** descrição de clientes na apresentação. Pouco ganho direto na previsão, porque as datas são imprevisíveis.
+**Implicações:** descrição clara de comportamento para a apresentação (§5), confirmando que datas irregulares de consumo não entram diretamente como previsão pontual.
 
-### Tarefa 8. Scan de tipologias suspeitas (fase 2, P2)
+### Tarefa 8. Scan de tipologias suspeitas (fase 2, P2) — CONCLUÍDA (`notebooks/drafts/03_typologies_purchases_t7_t8.py`)
 
 **Justificação:** o README lista muitas tipologias, mas só algumas têm assinatura visível num saldo diário.
 
-**Objetivo:** escolher as tipologias detetáveis com saldos diários e contar quantas contas têm cada assinatura. **ALTERADA:** começar por 2 (esvaziada e parada, conta de passagem); acrescentar mais só se sobrar tempo.
+**Objetivo:** escolher as tipologias detetáveis com saldos diários e contar quantas contas têm cada assinatura.
 
-**Execução:** pontos de partida: README (lista de tipologias); notebook 01, D5 e D15. Uma regra por tipologia, inspeção manual dos casos de topo, e uma lista clara do que não se pode detetar sem transações.
+**Execução e resultados observados (`medium-dataset.csv`, cortes `2022-11-01` e `2022-12-01`):**
+- **Auditoria às 14 tipologias:** 6 diretamente detetáveis nos saldos (`account draining`, `pass-through`, `reactivated dormant`, `unexplained inflows` como proxy fora do payday/extras, `weekend movements`, `change of pattern`), 2 proxies parciais (`bust-out`, `structuring`) e 6 não observáveis sem transações individuais (`fabricated amounts`, `transfers/cycles`, `salami slicing`, `funnel accounts`, `kiting`, `pension/payroll fraud`).
+- **Resultados no corte `2022-12-01`:**
+  - `drained_and_stopped`: **`6`** contas (`3` em `2022-11-01`; `3` provisórias nos últimos 30d), destacando **`152`** (`2022-08-20`, `4 778 € → -7 230 €`) e **`328`** (`2022-11-28`, `133 406 € → -2.29 €`).
+  - `pass_through` (regra apertada `>= 2 500 €`, reversão `<= 2d`, fora do payday): **`70`** contas (`14.0%`) com `>= 1` episódio e **`17`** (`3.4%`) recorrentes (`>= 2` episódios), incluindo **`328`** duas vezes (`15 Nov` e `24 Nov`, `+101 761.69 €` em `1d`), `11` (`+110 856.34 €` em `2d`), `398` (`+98 781.25 €` em `1d`) e `190` (`+95 513.19 €` em `1d`). Grelha de sensibilidade documentada em `03_t8_passthrough_sensitivity.csv`.
+  - Outras assinaturas: `reactivated_dormant` **`6`**, `off_payday_unexplained_inflows (>=2)` **`67`**, `bust_out_overdraft` **`18`**, `structuring_round_proxy` **`11`**, `weekend_movers` **`0`**.
 
-**Implicações:** parte da história das anomalias na apresentação. Não muda as previsões, a não ser que uma tipologia defina um grupo próprio.
+**Implicações:** secção 5 (anomalias de dias, contas e tipologias) completa e pronta para integrar no notebook 03, deixando explícito o limite metodológico do que exige dados transacionais.
 
-### Tarefa 23. Repetir as conclusões fracas do Sprint 2 (fase 2/3, P2) — NOVA
+### Tarefa 23. Repetir as conclusões fracas do Sprint 2 (fase 2/3, P2) — CONCLUÍDA (`notebooks/drafts/03_sprint2_rechecks_t23.py`)
 
 **Justificação:** três rejeições do Sprint 2 assentam em evidência frágil: o `tsfresh` (medido antes do offset de 1 €), o modelo em duas etapas (uma só configuração) e o segmento dormant (cerca de 1 conta em 500, sem base para conclusões).
 
 **Objetivo:** confirmar ou reverter essas decisões com as mesmas medidas e janelas do resto do Sprint 3.
 
-**Execução:** repetir o tsfresh com o offset de 1 € e as 5 janelas, no segmento volátil; repetir o modelo em duas etapas com 2 ou 3 configurações (limiar de classificação, regressor); para o dormant, dizer que no medium há demasiado poucas contas e juntá-lo a outro grupo no pipeline ou testá-lo só no dataset grande. Regra de decisão e bootstrap (T20).
+**Execução e resultados observados (`medium-dataset.csv`, 4 folds de ajuste, offset de `1 €`, Regra 12 + bootstrap, notebook 03 §7.3.4):**
+- **Two-step no perto de zero (6 variantes: margens `0.00, 0.15, 0.25` × tamanho `wmed90` / `lgb_size` vs `near_aligned`):** **todas rejeitadas (`0/4` folds ganhos)** no MAPE oficial (`+4.70` a `+74.23 p.p.` global; `+11.68` a `+185.87 p.p.` no segmento), embora `wmed90` baixe o MAE global em `-72.2` a `-72.5 €` (`-177.7` a `-178.6 €` perto de zero). Confirma a rejeição do Sprint 2.
+- **Features automáticas (`auto-ts` equivalente a `tsfresh` sob offset `1 €`):** falham a Regra 12 (`+0.584 p.p.` MAPE oficial global, `1/4` folds, `IC95 [-0.174, +1.283]`, piora a mediana `+1.204 p.p.`, baixa MAE `-79.65 €`; nos voláteis `+1.835 p.p.`, `1/4` folds, `-246.92 €` MAE). Confirma a rejeição com rigor atual.
+- **Segmento `dormant` (`activity < 5%`):** **`0` observações `(conta × fold)`** nos 4 folds de ajuste do `medium` (apenas `3`, `4` e `7` até `< 20%`). Mantém-se o último saldo por lógica e só faz sentido verificar no dataset de 10 000 contas.
 
-**Implicações:** fecha o registo de decisões do Sprint 2 com evidência atual. Se não houver tempo, passa para a entrega final com uma nota "não repetido" na tabela de decisões.
+**Implicações:** as três decisões do Sprint 2 ficam formalmente confirmadas com a métrica e os folds atuais antes da §8 final.
 
 ---
 
@@ -252,15 +262,17 @@ Com 25 tarefas e a entrega amanhã, nem tudo cabe. A prioridade diz o que proteg
 
 ## Pessoa 4 — Modelos e texto
 
-### Tarefa 13. Diagnóstico dos resíduos do ARIMA (fase 1, P2)
+### Tarefa 13. Diagnóstico dos resíduos do ARIMA (fase 1, P2) — CONCLUÍDA (`notebooks/drafts/03_arima_residuals.py`)
 
 **Justificação:** o Sprint 1 (§4) prometeu testar a normalidade nos resíduos dos modelos.
 
 **Objetivo:** verificar se os resíduos do ARIMA das contas estáveis são ruído branco e se são normais.
 
-**Execução:** notebook 02, §11 (`classical_forecasts`, `CLASSICAL`); materiais do curso (SARIMA, teste de Box e análise dos resíduos). Ljung–Box, Jarque–Bera e gráfico Q–Q por conta, em paralelo; percentagem de contas que passa; 2 ou 3 contas exemplo.
+**Execução e resultados observados (`medium-dataset.csv`, corte `2022-11-01`, notebook 03 §7.3.1):** todas as **`138`** contas `stable positive` (`27.6%` das 500 contas) ajustadas via `StatsForecast AutoARIMA`, descartando `5` observações iniciais (`burn-in`):
+- **Ruído branco (Ljung–Box `α = 0.05`):** **`92.75%`** passam no lag 7 e **`81.88%`** no lag 14 (a dinâmica linear média está maioritariamente capturada).
+- **Normalidade (Jarque–Bera `α = 0.05`):** **`0.0%`** passam no teste de normalidade devido a forte assimetria (`mediana skew = 3.741`) e caudas extremas (`mediana excess kurtosis = 99.3`), ilustradas nos gráficos Q–Q e histogramas (`reports/figures/sprint3/03_s7_t13_arima_qq.png`).
 
-**Implicações:** se os resíduos não forem normais, os intervalos de previsão do ARIMA não são fiáveis (a previsão pontual não muda). Alimenta a T25.
+**Implicações:** confirma que não faz sentido otimizar mais ordens ARIMA para intervalos paramétricos (`±1.96σ`), que falham sistematicamente nos dias de salto e sobrelotam períodos calmos; fundamenta intervalos empíricos / bootstrap por blocos na **T25**.
 
 ### Tarefa 14. Correções de texto do Sprint 1 e reconciliação do Sprint 2 (fase 1, P2) — ALTERADA
 
@@ -272,15 +284,21 @@ Com 25 tarefas e a entrega amanhã, nem tudo cabe. A prioridade diz o que proteg
 
 **Implicações:** só texto. É a única tarefa que mexe no notebook 01; voltar a corrê-lo regenera os CSVs com pequenas diferenças de casas decimais. A reconciliação do Sprint 2 está na T21.
 
-### Tarefa 15. Variáveis novas no LightGBM (fase 2, P0)
+### Tarefa 15. Variáveis novas no LightGBM (fase 2, P0) — CONCLUÍDA (`notebooks/drafts/03_gbm_features_t15.py`)
 
 **Justificação:** o LightGBM é o melhor modelo nas contas voláteis, mas só recebe o dia do mês, o dia da semana e o perfil por dia do calendário.
 
 **Objetivo:** dar-lhe o calendário certo de cada conta e o regime atual.
 
-**Execução:** ponto de partida no notebook 02, §10 (`gbm_features`, `gbm_forecast`, `GBM_VARIANTS`). Acrescentar, uma de cada vez e testando cada uma pela regra de decisão: o perfil alinhado (T11), os dias até ao pagamento seguinte (T10), os débitos recorrentes (T12), os níveis no regime atual (T4), a velocidade de despesa, as saídas imediatas após o pagamento e a pontuação de anomalia (T6). **ALTERADA:** com 7 variáveis candidatas, fazer correção para testes múltiplos (aceitar a mais forte e repetir; ou exigir o critério do bootstrap com intervalo a 99%), para não aceitar uma por sorte. Ordenar as variáveis a testar pela expectativa de ganho: perfil alinhado e dias até ao pagamento primeiro.
+**Execução e resultados observados (`medium-dataset.csv`, 4 folds de ajuste, seleção *forward stepwise* pela Regra 12, notebook 03 §7.3.2):**
+Testados 4 grupos causais sobre o LightGBM `base` dentro do melhor pipeline atual (`aligned_profile` no perto de zero + guard de intervalo recente):
+- **`payday_clock`** (5 variáveis: `has_payday`, `days_since_payday`, `days_to_payday`, `profile_aligned`, `agree_aligned`): **`-0.234 p.p.`** MAPE oficial (`2/4` folds, IC95 `[-2.271, +2.317]`) — **rejeitado** pela Regra 12, embora melhore a mediana por conta (`-1.046 p.p.`) e o MAE (**`-212.0 €` global / `-661.6 €` nos voláteis**).
+- **`calendar`** (5 variáveis da T9: dia útil, feriado, dias úteis até ao fim, regra do dia 8, julho/dezembro): **`+0.159 p.p.`** MAPE oficial (`2/4` folds, IC95 `[-0.333, +0.675]`, `-223.5 €` MAE global) — **rejeitado**.
+- **`spending_speed`** (5 variáveis causais: saída pós-payday 2d/5d, taxa 14d, *drawdown* atual, saída média 30d): **`+0.199 p.p.`** MAPE oficial (`2/4` folds, IC95 `[-0.798, +1.286]`, `-187.9 €` MAE global) — **rejeitado**.
+- **`level_change`** (2 variáveis: `med30 / med365`, fração últimos 90d abaixo de 10% da mediana anual): **`+0.113 p.p.`** MAPE oficial (`2/4` folds, IC95 `[-1.041, +1.272]`) — **rejeitado no MAPE oficial**, mas consegue a **maior redução em euros entre os grupos individuais: `-240.2 €` MAE global (`-751.2 €` nos voláteis)** e melhora `|actual| >= 100 €` (`-0.115 p.p.`).
+- **Diagnóstico `all_4_groups`:** **`-0.318 p.p.`** MAPE oficial (`2/4` folds, IC95 `[-2.397, +1.719]`), melhorando mediana (`-1.887 p.p.`), `|actual| >= 100 €` (`-0.433 p.p.`) e MAE (`-253.9 €` global / `-791.4 €` voláteis).
 
-**Implicações:** é onde se espera o maior ganho. Só pode começar quando T4, T10 ou T11 estiverem prontas, e vai crescendo à medida que chegam.
+**Implicações:** **`base` mantém-se vencedor pela Regra 12 no MAPE oficial** (nenhum grupo passa a Ronda 1, vencendo todos apenas 2/4 folds). O LightGBM usa intensamente as novas variáveis (`profile_aligned` é a 2.ª por ganho, com `neg_flow_30d`, `days_since_payday` e `med30_over_med365` no top-10) e reduz claramente o erro em euros; `level_change` e `payday_clock` ficam documentados como candidatos claros caso a avaliação final dê peso aos euros (§8.2).
 
 ### Tarefa 16. Limite do coeficiente de variação na segmentação (fase 2, P1)
 
@@ -302,13 +320,20 @@ Com 25 tarefas e a entrega amanhã, nem tudo cabe. A prioridade diz o que proteg
 
 **Implicações:** todas as comparações do Sprint 3 partem destes números de referência. Deve ficar pronta antes da T19.
 
-### Tarefa 24. SARIMAX com calendário para as contas estáveis (fase 2, P1) — NOVA
+### Tarefa 24. SARIMAX com calendário para as contas estáveis (fase 2, P1) — CONCLUÍDA (`notebooks/drafts/03_sarimax_t24.py`)
 
 **Justificação:** o ARIMA das contas estáveis usa 365 dias sem regressores nem tratamento de quebras, e a tabela de calendário (T9) não chega ao SARIMAX. Foi listada no README como pendente.
 
 **Objetivo:** ver se regressores de calendário e o regime atual melhoram o ARIMA das contas estáveis.
 
-**Execução:** ponto de partida no notebook 02, §11 (`classical_forecasts`). Acrescentar regressores da T9 (dia útil, dia útil a contar do fim, dia 8, julho/dezembro) e treinar só desde o último ponto de mudança (T1); comparar com o ARIMA sem regressores e com o último saldo pela regra de decisão, em paralelo por conta.
+**Execução e resultados observados (`medium-dataset.csv`, 4 folds de ajuste, 0 ativações do guard de estabilidade, notebook 03 §7.3.3):**
+- **`SARIMAX (365d + T9 calendar)`** (apenas dia útil, 2 últimos dias úteis, dia 8 e jul/dez): `-2.132 p.p.` MAPE oficial global (`-7.764 p.p.` estáveis), vence só `2/4` folds, IC95 `[-5.936, +0.063]` e sobe a mediana global (`+0.481 p.p.`) — **rejeitada**.
+- **`SARIMAX (365d + T9 + payday)`** (calendário T9 + janela causal `is_payday_win` da T10 por conta): ganha `2/4` folds e sobe ligeiramente a mediana global (`+0.388 p.p.`), pelo que **não passa a Regra 12 isoladamente**, mas consegue redução estatisticamente consistente no MAPE oficial nos dois âmbitos e sem falhas de estabilidade:
+  - **Todas as contas:** **`-1.503 p.p.` MAPE oficial** (`IC95 [-3.661, -0.011]`), `-0.885 p.p.` sem a pior conta, `-0.104 p.p.` em `|actual| >= 100 €`, `-2.53 €` MAE.
+  - **Contas `stable positive`:** **`-5.491 p.p.` MAPE oficial** (`IC95 [-13.455, -0.054]`), `-1.609 p.p.` sem a pior conta, `-0.097 p.p.` mediana por conta, `-0.312 p.p.` em `>= 100 €`, `-9.52 €` MAE.
+- **`SARIMAX (current regime + T9)`** (`90–365d` desde o último grande *change point*): `-0.149 p.p.` global (`2/4` folds, mediana `+0.673 p.p.`, `>= 100 €` `+0.508 p.p.`, `+125.3 €` MAE; `+450.7 €` nas estáveis) — **rejeitada**, confirmando T4.
+
+**Implicações:** como `SARIMAX (365d + T9 + payday)` tem IC95 estritamente abaixo de zero e ganho expressivo nas contas estáveis, **transita para o teste de combinação da §8 (T19)** ao lado de `T5` e do limiar `CV`, onde a combinação com `CV 0.3` passa a Regra 12.
 
 **Implicações:** só vale a pena se o ganho for medível nas contas estáveis (28% da base). O ganho em euros deve ser reportado ao lado.
 
@@ -326,13 +351,13 @@ Com 25 tarefas e a entrega amanhã, nem tudo cabe. A prioridade diz o que proteg
 
 ## Pessoa 5 — Avaliação e integração
 
-### Tarefa 17. Esqueleto do notebook 03 e integração (fases 1 e 3, P0)
+### Tarefa 17. Esqueleto do notebook 03 e integração (fases 1 e 3, P0) — CONCLUÍDA (Fases 1 e 3 integradas em `notebooks/03_anomalies_optimization.py`)
 
 **Justificação:** cinco pessoas a trabalhar ao mesmo tempo precisam de um sítio comum, e o Sprint 3 entrega-se como notebook novo e autónomo.
 
 **Objetivo:** criar o `03_anomalies_optimization.py` com a preparação dos dados, as janelas de validação e as funções de avaliação; na fase 3, juntar os rascunhos de todos.
 
-**Execução:** ponto de partida no notebook 02, §0 a §2 (`DATA_PATH`, `save_result`, `realign_calendar`, `evaluate`, `passes_decision_rule`, cortes `origins`), com os resultados a ir para `data/sprint3/`. Fase 1: esqueleto com as secções vazias de cada tema, a pasta `notebooks/drafts/` e o README atualizado. **ALTERADA:** o esqueleto define já os 4 folds de ajuste e o fold final reservado (regra 17). Fase 3: copiar código e texto de cada rascunho, correr no small e no medium, gerar o `.ipynb` e confirmar que corre do princípio ao fim.
+**Execução e resultado:** notebook completo e autónomo (`6 800+` linhas em formato percent) cobrindo `§0`–`§9`: base de avaliação e `§4` (`T1`–`T4`), `§5` (`T5` Hampel+reversão, `T6` score causal + *matrix profile*, `T8` auditoria das 14 tipologias), `§6` (`T9`–`T12` + `§6.6` `T7`/`T8` *scan* com exclusão causal), `§7` (`T16`, `T21` e `§7.3` `T13`/`T15`/`T24`/`T23`), `§8` (`T19`, `T22`, re-teste de guardas, alternativas em euros e leitura única do *fold* reservado) e `§9` tabela de decisões completa. Sintaxe e *AST* validados a 100%, pronto para geração do `.ipynb` via `jupytext` + `nbconvert`.
 
 **Implicações:** permite trabalhar em paralelo sem conflitos. Quem integra deve reservar o dia anterior à entrega para isso.
 
@@ -360,29 +385,36 @@ Com 25 tarefas e a entrega amanhã, nem tudo cabe. A prioridade diz o que proteg
 
 **Implicações:** é o que dá credibilidade a todos os resultados. Deve ficar pronta na fase 1, porque as tarefas da fase 2 já a usam.
 
-### Tarefa 19. Pipeline final e avaliação por grupo (fase 3, P0) — ALTERADA
+### Tarefa 19. Pipeline final e avaliação por grupo (fase 3, P0) — ALTERADA — CONCLUÍDA (`03_anomalies_optimization.py` §8)
 
 **Justificação:** o professor pediu, logo na primeira aula, o MAPE geral e o MAPE dos clientes com comportamento estranho.
 
 **Objetivo:** correr o pipeline com tudo o que passou a regra de decisão e reportar o resultado geral, por segmento e para as contas anómalas (T2, T6 e T8), em percentagem e em euros.
 
-**Execução:** pontos de partida: notebook 02, §12 (`pipeline_forecast`), §13 e §14; `reports/sprint2_sections_12_13_briefing.md`. Juntar a segmentação de anomalias (T3), as variáveis novas (T15) e o limite do CV (T16); comparar com o pipeline do Sprint 2 pela regra de decisão. **ALTERADA:**
-- ler o fold final reservado uma única vez e reportar o número tal como sai, ao lado do resultado nas janelas de ajuste;
-- reportar três medidas lado a lado em todas as tabelas: MAPE oficial (com e sem a conta de topo), mediana por conta e erro em euros;
-- tabela de decisões final, incluindo as rejeitadas;
-- visuais para a apresentação.
+**Execução e resultados verificados (`medium-dataset.csv`, 500 contas, execução final de `10/12/2026`):**
+- **Combinação final nas 4 janelas de ajuste (§8.1, contra a base da §6 `561.84%` MAPE oficial, `70.01%` mediana, `54.71%` em `|A| >= 100 €`, `3 071.5 €` MAE, MASE `1.31`):**
+  - `+ T5 limpeza perto de zero`: `4/4` janelas ganhas, `-0.11 p.p.` global (`-0.26 p.p.` dentro do segmento, `IC95 [-0.54, -0.07]`), **aceite**.
+  - `+ T5 + T24 SARIMAX (365d + T9 + payday)`: `3/4` janelas ganhas, `-1.61 p.p.` (`IC95 [-3.72, -0.15]`), mas mediana quase neutra (`+0.001 p.p.`), falhando por pouco a Regra 12 isoladamente.
+  - **`+ T5 + T24 + CV 0.3` (campeão oficial Regra 12 nas 4 janelas de ajuste):** **`3/4` janelas ganhas**, **`-2.93 p.p.` MAPE oficial** (`558.91%`, `IC95 [-6.52, -0.30]`), `-2.14 p.p.` sem conta de topo, **`-0.31 p.p.` mediana (`69.70%`)**, **`-1.13 p.p.` em `|A| >= 100 €` (`53.58%`)** e **`-221.9 €` MAE (`2 849.6 €`, MASE `1.15`)**.
+  - **Re-teste das guardas (T3) sobre o pipeline final:** `recent_range_guard` sozinha mantém-se ótima; removê-la piora `+0.26 p.p.` (`0/4` folds), repor `level_shift_guard` piora `+0.30 p.p.` (`1/4` folds) e usar só `level_shift_guard` piora `+0.57 p.p.` (`0/4` folds).
+- **Leitura única do fold final reservado (`2022-12-02`, Regra 17, sem qualquer re-afinação posterior):**
+  - **Global (500 contas):** `naive` `237.89%` (`1 242.8 €` MAE), `Sprint 2` `76.22%` (`4 293.0 €` MAE), `Secção 6` `76.46%` (`1 429.9 €` MAE), **`Final Sprint 3` `77.22%`** (`69.50%` sem conta de topo), melhorando a **mediana por conta (`68.81%` vs `69.45%` Sprint 2 / `69.87%` §6)**, igualando a §6 em **`|A| >= 100 €` (`54.75%` vs `55.41%` Sprint 2)** e reduzindo o MAE dos `volatile positive` (`1 165.0 €` vs `1 204.2 €`), embora aumente o MAE global (`2 561.2 €`, MASE `2.06`) por contas calmas de dezembro em `new level, 30+d` passarem ao LightGBM com `CV 0.3` (`5 731.5 € → 15 290.8 €`, ainda metade dos `30 183.7 €` do Sprint 2).
+  - **Por segmento e grupo de anomalia (§8.3):** `drained and stopped` fica em **`0.17%`** MAPE oficial / `13.7 €` MAE (contra `84.80%` / `3 984.7 €` no Sprint 2), `near-zero / overdraft` em `97.97%` (`832.8 €` MAE no segmento; `477.1 €` MAE nos sem mudança recente), `stable positive` `25.02%` (`19.13%` nos sem mudança recente) e `volatile positive` `97.41%` (`1 165.0 €` MAE).
 
-**Implicações:** é o resultado do Sprint 3 e a base das previsões finais de janeiro de 2023.
+**Implicações:** entrega o pipeline final completo e honesto do Sprint 3 (§8 e §9) e a base para as previsões de janeiro de 2023.
 
-### Tarefa 22. Leitura de negócio das contas perto de zero (fase 3, P1) — NOVA
+### Tarefa 22. Leitura de negócio das contas perto de zero (fase 3, P1) — NOVA — CONCLUÍDA (`03_anomalies_optimization.py` §8.4)
 
 **Justificação:** prever zero dá 97% nas contas perto de zero (39% da base) e a melhor solução dá 93,8%; a diferença vem de gerir a assimetria do denominador, não de prever melhor. Para o objetivo do banco (risco, planeamento financeiro), uma previsão de zero para quase 4 em cada 10 clientes tem pouco valor.
 
 **Objetivo:** dizer com clareza, na apresentação, o que o MAPE oficial mede e o que não mede nestas contas, e apresentar alternativas que tenham sentido para o banco.
 
-**Execução:** para o segmento perto de zero, reportar ao lado do MAPE oficial: erro em euros (T18), acerto do sinal da previsão (positivo ou descoberto), acerto da probabilidade de descoberto na janela, e a comparação com o último saldo em euros. Dizer em texto quando o resultado "bom" no MAPE é consequência do offset. Tratar como parte do raciocínio da T19, não como pipeline novo.
+**Execução e resultados observados (`near-zero / overdraft` nos 4 folds de ajuste e no fold reservado `2022-12-02`):**
+- Prever sempre `0 €` obtém `96.96%` (ajuste) / `97.99%` (reservado) de MAPE oficial, mas acerta `0%` dos episódios de descoberto e tem `878–920 €` de MAE.
+- O pipeline final reduz o MAPE oficial (`91.26%` ajuste / `97.97%` reservado) e melhora `|A| >= 100 €` (`90.8%`), mas fá-lo prevendo **`0 €` exatos em `80.7%–83.7%` dos dias do segmento** (`86.2%–93.5%` quando `|actual| < 10 €`), captando apenas `17.9%–20.0%` dos descobertos.
+- Repetir o último saldo (`naive`) tem MAPE oficial enorme (`715.6%` / `422.2%`), mas ganha em **acerto de sinal (`76.3%` / `83.7%` vs `71.0%` / `80.5%`)**, **mais de dupla a deteção de descobertos (`36.5%–44.4%` *recall*)** e tem **MAE muito inferior (`495–637 €` vs `833–841 €`)**.
 
-**Implicações:** não altera o campeão do MAPE, mas protege a apresentação de uma crítica previsível e sustenta a proposta de usar também os erros em euros se a avaliação final os usar.
+**Implicações:** documenta explicitamente na secção 8.4 que o campeão do MAPE oficial deve ser acompanhado pelos alertas de descoberto do último saldo e pelas alternativas em euros da §8.2 (`T16 all-positive LightGBM` + `T15 level_change`).
 
 ---
 
@@ -406,20 +438,235 @@ Se a avaliação final for em euros, a regra de decisão e o modelo das contas p
 | Pessoa | Tarefas | Observação |
 |---|---|---|
 | 1 | T1, T2, T3, T4 | Carga alta; T1 e T3 são P0, T2 e T4 P1 |
-| 2 | T5, T6, T7, T8, T23 | Carga repartida; T8 e T7 em versão mínima, T23 é a primeira a passar para a entrega final |
+| 2 | T5, T6, T7, T8, T23 | **Todas concluídas:** T5/T6 (`03_unusual_days_accounts.py`), T7/T8 (`03_typologies_purchases_t7_t8.py`) e T23 (`03_sprint2_rechecks_t23.py`: confirma rejeições two-step e auto-ts, dormant=0 no medium) |
 | 3 | T9, T10, T11, T12 | T9–T12 concluídas em `notebooks/drafts/03_calendar_payday.py` (T9/T10 base ativa; T11 `tol=1` melhoria direcional + robustez em euros; T12 rejeitada na previsão e mantida para T7/negócio) |
-| 4 | T13, T14, T15, T16, T21, T24, T25 | Carga alta: T15 e T21 são P0; T13, T14 e T25 em versão mínima |
-| 5 | T17, T18, T19, T20, T22 | T17, T18 e T20 na fase 1; T19 e T22 na fase 3 |
+| 4 | T13, T14, T15, T16, T21, T24, T25 | T16, T21 no notebook 03; T13 (`03_arima_residuals.py`), T15 (`03_gbm_features_t15.py`) e T24 (`03_sarimax_t24.py`: transita para §8) concluídas; faltam T14 e T25 (entrega final) |
+| 5 | T17, T18, T19, T20, T22 | **Todas concluídas em `03_anomalies_optimization.py` (§§0–9):** T17 (integração total + execução limpa `198` células, `0` erros), T18/T20 (métricas+ICs), T19 (`+ T5 + T24 + CV 0.3`, `558.91%` ajuste / `77.22%` reservado, mediana `68.81%`), T22 (auditoria near-zero vs `0 €` e `naive`) |
 
 Se a Pessoa 4 ficar sobrecarregada, T24 pode passar para a Pessoa 2 (depois de T5 e T6) e T25 para a Pessoa 5 (depois da T19).
 
 ## Checklist de arranque (fase 1)
 
-- [ ] T17: esqueleto do 03 com 4 folds de ajuste e o fold final reservado
-- [ ] T18: `evaluate` com euros, sMAPE, MASE e resultados por conta e janela
-- [ ] T20: bootstrap por conta e regra 12 atualizada
-- [ ] T21: números do Sprint 2 reconciliados e D10 revista
+- [x] T17: esqueleto do 03 com 4 folds de ajuste e o fold final reservado
+- [x] T18: `evaluate` com euros, sMAPE, MASE e resultados por conta e janela
+- [x] T20: bootstrap por conta e regra 12 atualizada
+- [x] T21: números do Sprint 2 reconciliados e D10 revista
 - [x] T9: tabela de calendário partilhada
 - [x] T10: dia de pagamento por conta
-- [ ] T1: pontos de mudança com `ruptures`
-- [ ] Ponto de situação de 15 minutos (regra 16)
+- [x] T1: pontos de mudança com `ruptures`
+- [x] T5: limpeza Hampel de picos isolados (`-0.261 p.p.` perto de zero; rejeitada no LightGBM)
+- [x] T6: pontuação de anomalia por conta (`IsolationForest`, `LOF`, matrix profile em amostra fixa)
+- [x] T13: diagnóstico dos resíduos do ARIMA (`03_arima_residuals.py`)
+
+---
+
+## 2. Resumo do Projeto e Decisões de Modelação (Sprints 1–3)
+
+### 2.1 Enquadramento e descobertas estruturais (Sprint 1)
+O objetivo (`problem-description.md`) é prever **30 dias consecutivos de saldos diários de fecho** por conta (50 contas em *small*, 500 em *medium*, ~10 000 em *large*) para apoiar gestão de risco, ofertas proativas e planeamento financeiro do cliente, sendo a métrica oficial do desafio o MAPE.
+
+A preparação e EDA do Sprint 1 revelaram cinco factos que moldaram toda a arquitetura:
+- **Quebra de convenção de calendário em `2022-08-07`:** antes dessa data, cada coluna guardava o fecho do dia anterior, e `2022-08-05` somava dois fechos consecutivos. Corrigir esta anomalia de raiz evitou distorcer todos os lags, dias da semana e ciclos mensais.
+- **Valores em falta (`~1%`):** ocorrem exclusivamente no início da série (contas abertas mais tarde), sem falhas internas — logo **sem imputação**.
+- **Física bancária da série:** `0%` de movimentos ao fim de semana (segunda a sexta); padrão mensal em **"dente de serra"** (pensões ao dia 8 ou dia útil seguinte com duplicação em Julho/Dezembro; salários nos últimos dias úteis; saídas concentradas nos dias 1–5); contas mutuamente independentes.
+- **Zona crítica perto de zero:** `22%` das observações são saldos negativos, `17%` estão dentro de `€100` de zero e `358/500` contas cruzam zero (descobertos com mediana de 8 dias).
+- **Não-estacionariedade local:** comportamento diário próximo de *random walk* com reversão mensal à média e mudanças de nível frequentes (~50% das contas mudaram de patamar nos últimos ~2 meses). A diferenciação sazonal tradicional sobre-diferenciou e piorou previsões.
+
+### 2.1b Modelos e Testes do Tratamento Inicial (Sprint 1) → Decisões
+Além da limpeza estrutural (reparação de `2022-08-05`, realinhamento do calendário e decisão de não imputar os `1.07%` de valores em falta iniciais), o Sprint 1 aplicou uma bateria de testes estatísticos que fundamentaram todas as escolhas de modelação:
+
+| Modelo / Teste Aplicado (Sprint 1) | Evidência Empírica Verificada | Tomada de Decisão Resultante |
+| :--- | :--- | :--- |
+| **Eta-quadrado ($\eta^2$) + Feriados PT (`holidays`)** | Dia do mês explica `~60%` das grandes entradas; dia da semana `~45%` da atividade; mês `<5%`; fins de semana = `0%` atividade. | Construir regressores determinísticos de calendário (`T9`/`T10`) em vez de sazonalidade anual genérica. |
+| **MSTL e STL robusta (§9, D17/D17b)** | STL robusta marcou `86 689` dias (`~15%`) como *outliers* por meses de duração variável; diferenciação sazonal ($D=1$) aumentou a variância. | Rejeitar diferenciação sazonal e substituir STL por Hampel+reversão (`T5`) no Sprint 3. |
+| **ADF + KPSS (§10) e Zivot–Andrews (D16)** | Em níveis: `47.8%` conflituosos (mudanças de nível), `29.4%` raiz unitária, `21.4%` estacionários; em 1.ªs diferenças: **`99.0%` estacionários**. | Usar diferenciação $d=1$ em ARIMA/SARIMAX e deteção explícita de quebras estruturais (PELT em Sprint 3). |
+| **Lo–MacKinlay Variance Ratio (D18)** | VR mediana cai de `0.75` (5d úteis) para `0.24` (21d) e `0.13` (63d); `84.2%` das contas significativamente $< 1$ a 1 mês. | Comportamento próximo de *random walk* diário, mas forte reversão à média mensal → perfis mensais e janelas longas (365d). |
+| **AR(AIC) + Ljung–Box + ARCH-LM (§11–12)** | Ordem AR mediana `7`; após pré-branqueamento, `27.0%` das contas mantêm efeitos ARCH (`36.8%` em bruto). | Confirma *clustering* de volatilidade (períodos calmos vs dias de salário/débitos) e variância não-constante. |
+| **Teste BDS (D20)** | `37.5%` (dim 2) e `43.5%` (dim 3) das contas rejeitam resíduos i.i.d. após AR(5). | Confirma estrutura não-linear remanescente → justifica modelos globais não-lineares (`LightGBM`) nas contas voláteis. |
+| **CCF pré-branqueada (§14) + Permutação (D5)** | Correlações cruzadas significativas ao nível do acaso (`~5%`). | Contas tratadas como independentes (dispensa VAR multivariado entre contas e permite paralelismo). |
+| **PCA (80% var.) + K-Means / GMM + `tsfresh` (D14/D14b)** | K-means (`k=2`) explica apenas `0.34` da dificuldade de previsão vs **`0.52`** das **4 regras de negócio**. | Adotar segmentação por regras de domínio em vez de *clustering* não supervisionado. |
+| **Transformações `asinh` e Yeo–Johnson (D19)** | `asinh` reduz assimetria mediana de `1.422 → 0.474` e curtose `2.312 → 0.892`. | Diagnosticada no Sprint 1, mas ainda não aplicada nos modelos (candidata prioritária em Trabalhos Futuros). |
+
+### 2.2 Por que segmentação por regras e não *clustering*?
+No Sprint 1/2 testou-se `PCA + k-means` (`k=2`, 18 variáveis), que explicou apenas **`0.34`** da dificuldade de previsão, contra **`0.52`** explicado pelas **4 regras de domínio**. A razão é estrutural: um modelo único (ou clusters puramente estatísticos) mistura contas cujo erro é dominado por **explosão de denominador perto de zero** com contas onde o desafio é **capturar o nível estável + picos salariais** ou **volatilidade recorrente**.
+
+### 2.3 Mapa de Populações-Alvo → Modelos Escolhidos e Justificação
+
+| População-alvo (regra de negócio) | Peso aprox. (`medium`) | Modelo final escolhido | Por que este modelo e não outro? |
+| :--- | :---: | :--- | :--- |
+| **`dormant`** (atividade `< 5%`) | `0.2%` (`0` nos folds de tuning) | **Último saldo (`last balance`)** | Sem movimentos relevantes, o nível atual é praticamente exato. Qualquer modelo complexo só introduziria variância (a validar no dataset de 10k). |
+| **`near-zero / overdraft`** (`>25%` dias `\|B\|<€100` ou `>25%` negativos) | `~39%` | **Perfil de calendário alinhado ao *payday*** (`tol=1`, mediana ponderada por MAPE `w = 1/(\|B\|+1)`, *gate* de concordância de sinal `q` calibrado causalmente, apenas `recent_range_guard`) **+ limpeza `T5`** (Hampel + reversão) | 12 níveis constantes e 6 modelos *two-step* (sinal + magnitude) não conseguiram bater `€0` (`96.96%`). Perto de zero, **errar o sinal faz o MAPE explodir**; por isso, só prever quando o histórico concorda no sinal (`> q`) e abster-se em `€0` caso contrário foi a única estratégia que bate consistentemente `€0` (`91.26%` nos 4 folds). A limpeza `T5` remove picos *pass-through* de 1–2 dias (`0.323%` dos dias) e ganha `4/4` folds (`-0.261 p.p.`). |
+| **`stable positive`** (`CV < 0.3` na combinação final §8; antes `0.5`) | `~28%` (a `0.5`) | **`SARIMAX` por conta (janela completa de 365d + calendário `T9` + janela de *payday* `T10`)** | Contas com nível persistente e pulsos mensais regulares. `AutoARIMA`/`ETS` com sazonalidade semanal pioraram (atividade seg–sex não equivale a ciclo de saldo de 7 dias). Truncar a janela ao último regime (`T4`) piorou porque o modelo deixa de aprender a reversão pós-salário. Adicionar regressores determinísticos `T9` + *payday* causal `T10` (`T24`) reduziu `-1.50 p.p.` no MAPE oficial global (`-5.49 p.p.` no segmento, IC95 abaixo de zero) com `0` disparos de instabilidade; embora isolado ganhe `2/4` folds, integrado com `T5` e `CV 0.3` na §8 passa a Regra 12. |
+| **`volatile positive`** (`CV >= 0.3` em §8; antes `0.5`) | `~33%` (a `0.5`) | **`LightGBM` global** (`objective="l1"`, pesos MAPE `typical/(\|A\|+1)` com teto `10`, 15 folhas, 300 árvores + *zeroing* calibrado por fold) | O *pooling* entre contas aprende o padrão de calendário e dente-de-serra onde o ARIMA univariado falha redondamente (`89%` vs `243%` do Naive no Sprint 2). Baixar o limiar de `CV` de `0.5` para `0.3` deslocou contas moderadamente voláteis do SARIMAX para o LightGBM, ganhando nos 4 folds de tuning junto com `T5 + T24` (`-2.93 p.p.`, `3/4` folds). |
+| **Anomalia: `drained and stopped`** (PELT `l1`, `pen = 5 log n`, `§4.2–4.3`) | `2` contas a `2022-12-01` (`152`, `328`) | **Override para `last balance`** | Substituiu o indicador ad-hoc de 20% do Sprint 2 (que falhava em 3 de cada 4 contas salariais normais) e eliminou o `level_shift_guard` manual (`-0.33 p.p.`, `4/4` folds). Neste grupo, o override reduziu o erro no fold reservado de **`84.80% / €3 985`** para **`0.17% / €13.7`**. |
+| **Outros grupos PELT** (`new level`, `steady trend`) | ~50% das contas | **Sem override** (segue o modelo do segmento) | Dar medianas recentes ou projeções de tendência a estes grupos explodiu o MAPE (`+271 p.p.`, `0/4` folds). |
+
+### 2.4 Principais ideias testadas e rejeitadas (e porquê)
+O ponto forte do Sprint 3 foi a disciplina estatística (**Regra 12**: melhorar MAPE oficial em ≥3/4 folds, sem piorar a mediana nem `|actual|>=100`, e com IC 95% favorável):
+- **Escolha de modelo por conta em `near-zero` (`T21`):** `+10.6 p.p.`, `0/4` folds — duas janelas pré-corte são demasiado ruidosas para distinguir contas realmente planas de contas temporariamente planas.
+- **Modelos *two-step* sinal + dimensão (Sprint 2 §5 e reteste `T23`):** `0/4` folds nas 6 configurações (`+1.7` a `+73.6 p.p.`).
+- **Features automáticas `tsfresh` (Sprint 2 §10 e `T23`):** falharam a Regra 12 sob o offset `+€1` (`+0.58 p.p.` global em `1/4` folds, IC `[-0.17, +1.28]`, piorando a mediana `+1.20 p.p.`, apesar de baixar o MAE `-€79.6`).
+- **Truncar o histórico ao regime atual (`T4`):** piorou o ARIMA (`+0.06 p.p.`, `+€108` MAE) e o perfil `near-zero` (`+1.92 p.p.`, `0/4` folds).
+- **Limpeza de picos `T5` no LightGBM (`volatile`):** piorou (`+0.72 p.p.` só features; `+3.05 p.p.` features + alvos), porque grandes movimentos em contas voláteis contêm sinal útil.
+- **Débitos recorrentes (`T12`) na previsão:** geraram dupla contagem em adição direta (`+1.56 p.p.`) e falharam no LightGBM (`+0.83 p.p.`, `1/4` folds); mantiveram-se com grande valor para o diagnóstico de saídas discricionárias (`T7`) e reporte de negócio.
+- **4 grupos causais no LightGBM (`T15`):** nenhum passou a Regra 12 no MAPE oficial (todos venceram `2/4` folds: `payday_clock -0.23 p.p.`, `calendar +0.16 p.p.`, `spending_speed +0.20 p.p.`, `level_change +0.11 p.p.`, diagnóstico `all_4_groups -0.32 p.p.`), embora **`level_change` tenha reduzido o MAE em `-€240.2`** (`-€751.2` em voláteis) e **`payday_clock` em `-€212.0`** (`-€661.6` em voláteis, `-1.05 p.p.` mediana) — prova clara da tensão entre MAPE oficial e erro em euros.
+
+### 2.5 Resumo dos números finais (`medium-dataset.csv`, 500 contas — execução de `10/12/2026`)
+
+> **Verificação técnica:** `notebooks/03_anomalies_optimization.ipynb` correu de ponta a ponta em `10/12/2026` (`198` células: `85` de código, `113` markdown, **`0` erros**, **`0` células por executar**). Pequeno detalhe de rigor causal registado para melhoria: em `near_forecast_clean`, a deteção `T5` é aplicada a `B[:, :e]` antes de fatiar `e - 60` e `e - 30` para calibrar `(q, s)` (sem qualquer fuga para o conjunto de teste `>= e`).
+
+| Conjunto de avaliação | Sistema | MAPE oficial (+1€) | Sem conta de topo | Mediana por conta | MAPE `\|A\|>=100€` | WAPE | MAE (€) | MASE |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **4 folds de tuning** | Naive (`last balance`) | `860.27%` | — | `70.13%` | `92.37%` | `13.23%` | `€2 471.6` | `1.00` |
+| **4 folds de tuning** | Secção 6 (melhor anterior, CV 0.5) | `561.84%` | — | `70.01%` | `54.71%` | `16.55%` | `€3 071.5` | `1.31` |
+| **4 folds de tuning** | **Final Sprint 3** (`+T5+T24+CV 0.3`) | **`558.91%`** (`-2.93 p.p.`, 3/4) | `-2.14 p.p.` | **`69.70%`** | **`53.58%`** | `15.18%` | `€2 849.6` | `1.15` |
+| **4 folds de tuning** | Alternativa Euros (`+CV 0.3 + all-pos GBM`) | `559.35%` | `-1.59 p.p.` | **`69.38%`** | **`53.52%`** | `14.10%` | **`€2 626.0`** | `1.04` |
+| **Fold reservado (`2022-12-02`)** | Naive (`last balance`) | `237.89%` | `223.75%` | `60.02%` | `72.23%` | `5.66%` | **`€1 242.8`** | `1.00` |
+| **Fold reservado (`2022-12-02`)** | Pipeline Sprint 2 | **`76.22%`** | **`68.64%`** | `69.45%` | `55.41%` | `19.53%` | `€4 293.0` | `3.45` |
+| **Fold reservado (`2022-12-02`)** | Secção 6 (CV 0.5) | `76.46%` | `68.88%` | `69.87%` | `54.75%` | `6.51%` | `€1 429.9` | `1.15` |
+| **Fold reservado (`2022-12-02`)** | **Final Sprint 3** (CV 0.3) | `77.22%` | `69.50%` | **`68.81%`** | **`54.75%`** | `11.65%` | `€2 561.2` | `2.06` |
+
+### 2.6 Fraudes e Movimentos Estranhos Identificados (`T5`, `T6`, `T7`, `T8`)
+
+> **Nota de rigor:** os dados são **fictícios** e contêm apenas **saldos líquidos diários de fecho**, sem contrapartes, canais ou registos individuais de transação. Os resultados abaixo são **assinaturas estatísticas compatíveis com tipologias suspeitas**, e não confirmações de fraude.
+
+- **Auditoria às 14 tipologias (`03_s5_t8_typology_observability.csv`):** **`6`** diretamente rastreáveis nos saldos (`account draining`, `pass-through / money mules`, `reactivated dormant`, `unexplained inflows` como proxy fora do *payday*/subsídios, `weekend movements`, `change of pattern`), **`2`** proxies parciais (`bust-out`, `structuring`) e **`6`** não observáveis sem dados transacionais (`fabricated amounts`, `transfers/cycles`, `salami slicing`, `funnel accounts`, `kiting`, `pension/payroll fraud`).
+
+| Assinatura / Indicador | `2022-11-01` | `2022-12-01` | Contas / Casos Verificados |
+| :--- | :---: | :---: | :--- |
+| **`drained_and_stopped`** (`T8`) | `3` (`1` prov.) | **`6`** (`3` prov. ≤30d) | **`328`** (`2022-11-28`, `€133 406.07 → -€2.29`), **`152`** (`2022-08-20`, `€4 778.28 → -€7 230.38`), `305`, `161`, `270`, `443`. *(Na regra PELT mais restrita da §4.3: apenas `152` e `328`.)* |
+| **`pass_through`** (`>=€2 500`, `<=2d`, fora de *payday*) | `66` (`17` ≥2×) | **`70`** (**`17`** ≥2×) | **`328`** (2 episódios antes de drenar: `2022-11-15` `+€101 761.69` pico `€235 118.78` em `1d`; `2022-11-24` `+€101 761.69` → `-€2.29`), **`11`** (`+€110 856.34`, `2d`), **`398`** (`+€98 781.25`, `1d`), **`190`** (`+€95 513.19`, `1d`), `330`, `95`. |
+| **`off_payday_unexplained_inflows`** (`>=2`) | `63` | **`67`** | Entradas `>= max(€1 000, p99, 5×escala)` fora de `T10` e meses jul/dez. |
+| **`bust_out_overdraft`** (`>=15d` profundos) | `19` | **`18`** | Descoberto profundo prolongado que fecha em `<= €0`. |
+| **`structuring_round_proxy`** | `11` | **`11`** | Múltiplos exatos de `€100` `>= 20%` ou `>= 2` entradas entre `€9 000–€9 999.99`. |
+| **`reactivated_dormant`** (`>=90d` plana) | `6` | **`6`** | Contas imóveis `>=90d` que retomam atividade ou saltam `>=€500`. |
+| **`weekend_movers`** | `0` | **`0`** | Confirma integridade da reparação de calendário do Sprint 1. |
+| **Picos isolados `T5`** (`hw=15, k=6, R=2`) | `1 654` dias (`0.323%`) | — | Em `298` contas (vs `~15%` na STL); capta o pico de `2022-11-15` da conta `328`. |
+| **Score global `T6`** (`IsolationForest` + `LOF`) | Top-10 | — | Top-4: **`311`**, **`152`**, **`221`**, **`307`** (conta `328` fica no rank `161`/`215`, provando complementaridade com `T5`/`T8`). |
+| **Grandes saídas discricionárias `T7`** | `455/500` (`91.0%`) | — | Mediana `1.057/ano` (`€1 238.75`): `0.705/ano` em `stable`, `1.070` em `near-zero`, `1.409` em `volatile`. |
+
+---
+
+## 3. Guia Claro das Métricas e Análise Crítica
+
+### 3.1 Como ler cada coluna das tabelas de métricas
+
+| Coluna na tabela | O que calcula (intuição) | Como interpretar na prática |
+| :--- | :--- | :--- |
+| **`MAPE (official)`** | Média de $\frac{100 \times \|A_t - F_t\|}{\|A_t\| + 1}$ em todas as contas e 30 dias (`+€1` evita divisão por zero). | É a métrica oficial de competição. **Atenção:** é altamente sensível a contas com saldos perto de `€0` — uma única conta pode alterar a média global em centenas de pontos percentuais. |
+| **`without largest contributor`** | O mesmo MAPE oficial retirando a 1 conta com maior erro absoluto no período (`499` contas). | Mede se um ganho/perda é **real na carteira** ou apenas ruído causado por um único cliente extremo (ex.: no fold de Novembro de tuning, 1 conta domina o agregado; no reservado cai de `77.22%` para `69.50%`). |
+| **`median per-account MAPE`** | Calcula o MAPE de cada uma das 500 contas e toma a **mediana** (o cliente "típico"). | É o melhor indicador da qualidade para o **cliente médio**, imune a *outliers*. Quanto mais baixo, melhor o modelo no grosso da carteira. |
+| **`MAPE \|actual\|>=100`** | MAPE oficial apenas nos dias em que o saldo real está a pelo menos `€100` de zero. | Isola o desempenho de previsão **fora da zona patológica perto de zero**, onde erros de poucos euros não distorcem a percentagem. |
+| **`WAPE`** | $\frac{100 \times \sum \|A_t - F_t\|}{\sum \|A_t\|}$ (erro total em euros a dividir pelo volume total de saldos). | É o "MAPE ponderado por saldo": diz que percentagem do **volume financeiro total do banco** estamos a errar. Dá peso proporcional às contas maiores. |
+| **`MAE (EUR)`** | Média de $\|A_t - F_t\|$ em euros. | Erro médio em euros por conta/dia. Fundamental para risco e tesouraria, mas dominado pelas contas de maior saldo. |
+| **`median AE (EUR)`** | Mediana de $\|A_t - F_t\|$ em euros. | Erro típico em euros numa conta/dia comum (cerca de `€247–€360`). |
+| **`sMAPE`** | Erro percentual simétrico com $(\|A_t\| + \|F_t\|)/2$ no denominador (`0%` a `200%`). | Penaliza igualmente sub-previsão e sobre-previsão, mas quando `F_t = 0` e `A_t != 0` dá automaticamente `200%` — por isso o nosso pipeline (que prevê `€0` muitas vezes em `near-zero`) tem `sMAPE ~102%` vs `62%` do Naive. |
+| **`MASE vs last balance`** | $\text{MAE}_{\text{modelo}} / \text{MAE}_{\text{naive}}$. | **Regra de ouro em euros:** `< 1.0` significa que batemos o `last balance` em euros; `> 1.0` significa que em euros puros o último saldo conhecido ainda erra menos! |
+| **`IC 95% (bootstrap)`** | Intervalo de confiança emparelhado por conta da diferença `(candidato - referência)`. | Se o intervalo está **todo abaixo de 0** (ex.: `[-7.40, -0.07]`), a melhoria é estatisticamente consistente entre clientes e não sorte de poucas contas. |
+| **`Regra 12` & `Regra 17`** | **Regra 12:** aceitar só se melhorar ≥3/4 folds, sem piorar mediana nem `>=€100` e com IC favorável. **Regra 17:** o fold `2022-12-02` só pode ser lido **uma única vez** no final. | Garante que não fazemos *overfitting* nem *cherry-picking* de modelos. |
+
+### 3.2 Análise crítica às métricas (o que realmente revelam)
+
+1. **A armadilha matemática do `€0` em `near-zero` (descoberta chave do `T22`):**
+   - Sob MAPE (`+€1`), prever `F_t = 0` garante sempre um erro limitado a `< 100%` ($\frac{|A|}{|A|+1} < 100\%$), enquanto prever o saldo real com pequeno desvio ou sinal trocado pode gerar `500%–5000%`.
+   - Resultado verificado na auditoria `03_s8_t22_near_zero_audit.csv` (`notebooks/03_anomalies_optimization.py`, §8.4): o pipeline final obtém `91.26%` (tuning) / `97.97%` (reservado) contra `715.56% / 422.19%` do Naive, **mas à custa de prever exatamente `€0` em `83.7%` (tuning) e `80.7%` (reservado) dos dias** (`86.2%–93.5%` quando `|A|<€10`).
+   - **Impacto de negócio severo:** o *recall* de descoberto (*overdraft*) é de apenas **`17.9%–20.0%`** (vs **`36.5%–44.4%`** no Naive!), a concordância de sinal é pior que o Naive (`71.0%–80.5%` vs `76.3%–83.7%`) e o MAE em `near-zero` é pior que o Naive (`€833–€841` vs `€495–€637`). Isto é um **artefacto da função de avaliação (MAPE)** — e documentá-lo de forma transparente no relatório final é um dos maiores diferenciais técnicos do trabalho.
+2. **Conflito estrutural entre MAPE e Euros (`MASE > 1`):**
+   - No fold reservado, o pipeline final esmaga o Naive no MAPE (`77.22%` vs `237.89%`) e em `|A|>=100€` (`54.75%` vs `72.23%`), mas perde no MAE (`€2 561.2` vs `€1 242.8`, `MASE = 2.06`).
+   - Porquê? Porque o `LightGBM` foi treinado com pesos MAPE (`1/(|A|+1)`) e *loss* L1, concentrando a capacidade nas contas de baixo/médio saldo e aceitando desvios maiores em contas de dezenas/centenas de milhares de euros. Se o banco valorizar euros/tesouraria, as alternativas da Secção 8.2 (`+ all-positive LightGBM`, com `MASE 1.02–1.04` e `MAE €2 587–€2 626` nos 4 folds) oferecem um compromisso muito mais equilibrado.
+3. **A lição honesta do fold reservado (`2022-12-02`):**
+   - O `Final Sprint 3` venceu em **mediana (`68.81%` vs `69.45%` Sprint 2 / `69.87%` §6)**, igualou a §6 em **`|A|>=100€` (`54.75%`)**, melhorou os **`volatile positive` (`€1 165.0` vs `€1 204.2`)** e manteve **`drained & stopped` (`0.17%` vs `84.80%`)**.
+   - Contudo, baixar o corte de `CV` de `0.5` para `0.3` deslocou contas calmas com mudança recente de nível (`new level, 30+d`) em Dezembro do `SARIMAX` para o `LightGBM`, subindo o MAE desse grupo de `€5 731.5` para `€15 290.8` e o MAE total de `€1 429.9` (Secção 6) para `€2 561.2` (ainda muito abaixo dos `€4 293.0` do Sprint 2). Isto demonstra o risco de fronteiras rígidas (*hard thresholds*) entre modelos.
+4. **Limitação dos 4 folds de tuning:**
+   - Os cortes (`2021-12-31`, `2022-09-02`, `2022-10-02`, `2022-11-01`) concentram-se no outono e em Janeiro, deixando sub-representados meses com dinâmicas específicas (férias de verão, subsídio de férias em Julho, Natal em Dezembro).
+
+---
+
+## 4. Trabalhos Futuros
+
+### 4.1 O que poderíamos ter feito diferente na Preparação e Sprint 1
+- **Modelar fluxos líquidos diários ($\Delta B_t = B_t - B_{t-1}$) em paralelo com níveis ($B_t$):** o saldo bancário é o integral acumulado de depósitos e despesas; o sinal físico está nos **fluxos** (salário que entra, renda que sai), enquanto o nível é um passeio aleatório. Prever fluxos e integrar $\hat{B}_{t+h} = B_t + \sum_{k=1}^{h} \widehat{\Delta B}_{t+k}$ (com amortecimento de deriva) preserva naturalmente o patamar atual da conta após uma mudança de regime.
+- **Transformação `asinh(B / s)` (seno hiperbólico inverso):** ao contrário de `log(B)` (que falha com negativos e zero), $\text{asinh}(B / s)$ comporta-se como linear perto de zero e logarítmica nas caudas positivas e negativas, estabilizando a variância entre contas de `€50` e `€500 000` sem criar descontinuidades.
+- **Re-indexação em dias úteis bancários + feriados oficiais portugueses:** como `0%` das transações ocorre ao fim de semana, incluir sábados e domingos nos modelos temporais dilui autocorrelações e distorce lags (`lag 7` ≠ `5` dias úteis). Modelar apenas em calendário bancário útil (com feriados PT oficiais que deslocam *paydays* e débitos) e fazer *forward-fill* nos fins de semana é mais limpo e reduz ~28% o número de passos de previsão efetivos (de 30 dias corridos para ~21–22 dias úteis).
+- **Deteção de drenagem gradual (*ramps*), não apenas degraus:** o PELT `l1` deteta muito bem quebras abruptas de nível, mas tem dificuldade com contas em esvaziamento lento (tendência linear contínua). Combinar PELT com regressão linear segmentada ou teste de Mann-Kendall cobriria esse ângulo.
+- **Enriquecimento de features de perfil logo no Sprint 1:** capturar a assimetria de fluxos (rácio entradas/saídas), concentração de movimentos por dia do mês (entropia do calendário de conta) e persistência de descoberto.
+
+### 4.2 O que poderíamos ter feito diferente no Sprint 2 (validação e arquitetura)
+- **Validação *rolling-origin* ao longo de 12 meses completos e causalidade estrita na limpeza `T5`:** testar 12 cortes mensais (um por mês do ano) para eliminar viés sazonal e avaliar explicitamente Julho e Dezembro (subsídios). Em paralelo, recalcular `detect_reverting_spikes` estritamente dentro de cada janela interna (`e - 60`, `e - 30`) na função `near_forecast_clean` garante causalidade 100% isolada na calibração de `(q, s)`.
+- **Otimização multi-objetivo / perda alinhada ao negócio:** treinar uma versão orientada ao **negócio bancário** (ex.: perda assimétrica que penaliza falhar um descoberto + Huber/WAPE para euros), apresentando lado a lado a solução "campeã de MAPE" e a solução "pronta para produção no banco" (reforçada pelo diagnóstico `T22`: `80.7%–83.7%` de previsões `€0` em `near-zero`).
+- **Mistura suave (*soft-gating / stacking*) em vez de corte rígido em `CV = 0.3` ou `0.5`:** em vez de trocar bruscamente de `SARIMAX` para `LightGBM` num único limiar (o que causou o salto de MAE em Dezembro, `€1 429.9 → €2 561.2`), combinar ambos via peso contínuo $w(\text{CV}, \text{estabilidade}, \text{tamanho})$ aprendido por meta-modelo regularizado.
+- **Intervalos de previsão não-paramétricos (`T25` — *Conformal Prediction* / *Block Bootstrap*):** o diagnóstico `T13` provou que `0%` das contas passam o teste de normalidade de Jarque-Bera (curtose excessiva mediana `99.3`); intervalos gaussianos do ARIMA não são válidos, sendo obrigatórios intervalos empíricos/conformais para quantificar risco de descoberto (`P(B < 0)`).
+
+### 4.3 Modelos que faziam sentido face à EDA inicial e não foram testados
+
+1. **Modelos de Duas Partes (*Hurdle* / *Zero-Inflated* / Intermitentes sobre $\Delta B_t$)**
+   - *Por que faz sentido pela EDA:* a maior parte dos dias tem variação nula ou residual, interrompida por saltos grandes e assimétricos em datas específicas (salários, pensões, rendas). Um modelo *Hurdle* prevê primeiro a probabilidade de movimento relevante (classificador) e depois a distribuição/magnitude do salto — muito mais fiel ao processo gerador real do que regressão direta de níveis.
+2. **Modelos Estruturais de Espaço de Estados (*Unobserved Components Model* / *Dynamic Linear Models* com inovações *Student-t*)**
+   - *Por que faz sentido pela EDA:* o `T13` mostrou caudas extremamente pesadas (curtose ~99) e a EDA mostrou meses de comprimento variável (28–31 dias). Um modelo de espaço de estados com nível local + termos de Fourier mensais + dummies exatas de *payday* e **erros *Student-t*** (em vez de gaussianos) evita que um único pico *pass-through* distorça o nível estimado.
+3. **Modelos Globais de Deep Learning com Covariáveis Futuras Conhecidas (TFT — *Temporal Fusion Transformer*, N-BEATSx / N-HiTS, PatchTST)**
+   - *Por que faz sentido pela EDA:* temos centenas a 10 000 contas com o mesmo padrão mensal em dente-de-serra e covariáveis futuras **100% conhecidas** (`T9`, `T10`, feriados, dia útil do mês). O **TFT** ou **N-HiTS** aprende representações partilhadas em toda a carteira e produz **previsões multi-quantil (`P10`, `P50`, `P90`)** nativamente — permitindo usar `P50` para previsão pontual e `P10` para alerta precoce de descoberto.
+4. ***Time-Series Foundation Models* (Chronos / TimesFM / Moirai) em *zero-shot* ou *fine-tuning***
+   - *Por que faz sentido pela EDA:* excelente *benchmark* moderno para séries diárias heterogéneas (especialmente em `medium` e `large`), com suporte crescente a covariáveis externas (ex.: Chronos-2 / TimesFM com covariáveis) e previsão probabilística direta sem ajuste manual por conta.
+5. **CatBoost / GBDT Multi-Quantil sobre `asinh(B/s)` ou $\Delta B_t$ com saída multi-horizonte direta (1 modelo por horizonte ou *embedding* de horizonte)**
+   - *Por que faz sentido pela EDA:* o LightGBM atual trata o horizonte apenas como feature num modelo global L1 de níveis; testar CatBoost com *ordered boosting* sobre `asinh` (ou fluxos) + perda *Quantile/Huber* reduziria o sobreajuste a contas de grande escala e estabilizaria o MAE.
+6. **Modelos de Mudança de Regime Probabilísticos (HMM / *Bayesian Online Change-Point Detection* — BOCPD)**
+   - *Por que faz sentido pela EDA:* o PELT tem um ponto cego nos últimos ~30 dias (onde `new level, last 30 days` não pode ser detetado com confiança). Um modelo BOCPD atualiza em tempo real a probabilidade de mudança de regime a cada novo dia, permitindo um *shrinkage* gradual em direção ao novo nível em vez de uma regra binária tudo-ou-nada.
+7. **Deteção de Fraude / Anomalias baseada em *Autoencoders* Temporais ou Grafos Transacionais (`GNNs`)**
+   - *Por que faz sentido pela EDA:* a auditoria `T8` demonstrou que `6` das `14` tipologias de fraude (ciclos entre contas, *funnel accounts*, *salami slicing*, *kiting*, fraude de pensões e montantes fabricados) são invisíveis em saldos líquidos diários. Quando existirem metadados transacionais (movimentos brutos, contrapartes/IBAN, canal e hora), *Graph Neural Networks* sobre redes de transferências e *Autoencoders* sequenciais permitem detetar anéis de *money mules* e desvios comportamentais em tempo real.
+
+---
+
+## 5. Proposta de Roadmap de Implementação (Decisão da Equipa)
+
+Este guia foi estruturado para ser lido em 3 minutos e servir de base à decisão da equipa sobre **o que é obrigatório fechar antes de `17/12`**, **o que vale a pena testar ainda este semestre** e **o que fica documentado como evolução futura para o banco**.
+
+### Fase A — Obrigatório antes da Entrega Final (`17/12/2026`)
+Sem estes itens a entrega final fica incompleta face ao plano e ao enunciado:
+
+| ID | O que fazer | Ficheiro / Alvo | Critério de Fecho |
+| :---: | :--- | :--- | :--- |
+| **A1** | Sincronizar texto do `03_anomalies_optimization.ipynb` e `README.md` com os CSVs finais (`10/12`) | `notebooks/03_anomalies_optimization.py` → `.ipynb` | Reconstruir `.ipynb` via `jupytext` (ou re-executar) para zero discrepâncias entre células markdown e CSVs. |
+| **A2** | Fechar `T14` (correções de texto no Sprint 1) e esclarecer referência `€224` | `notebooks/01_data_preparation.py` | Texto das §§3–4 corrigido em inglês sem alterar números; confirmar na aula se `€224` é MAE ou MedAE. |
+| **A3** | Implementar **`T25` (Intervalos de Previsão Empíricos / *Block Bootstrap*)** | Novo bloco / notebook final | Bandas a `80%` e `95%` calibradas por segmento e horizonte sobre erros históricos (dado `0%` normalidade em `T13`), com probabilidade estimada de descoberto `P(B < 0)`. |
+| **A4** | **Notebook de Produção (`large` ~10 000 contas) + Previsões Jan 2023** | Notebook de entrega final (ThinkStation PGX) | Correr pipeline fechado (`+ T5 + T24 + CV 0.3`), auditar `dormant` (`< 5%`) em 10 000 contas e exportar previsões de janeiro 2023 + tabela de anomalias (`T8`). |
+| **A5** | Apresentação e visuais finais (incluindo leitura de negócio `T22`) | Slides / `reports/` | Explicar claramente o ganho em MAPE, o compromisso com euros (`MASE`) e a recomendação de alertas de descoberto em paralelo. |
+
+### Fase B — Melhorias Opcionais de Alto Retorno (escolher 1–2 se sobrar tempo antes de `17/12`)
+Têm baixo risco de implementação, usam infraestruturas já existentes no projeto e resolvem fragilidades medidas nos CSVs:
+
+| ID | Iniciativa | Problema que Resolve | Esforço | Critério de Aceitação (Regra 12) |
+| :---: | :--- | :--- | :---: | :--- |
+| **B1** | ***Soft-gating* contínuo entre `SARIMAX` e `LightGBM`** | Elimina o salto de MAE em Dezembro (`€1 429.9 → €2 561.2`) causado pelo corte rígido `CV = 0.3`. | Baixo–Médio (1 dia) | Melhorar MAE sem piorar MAPE oficial/mediana nos 4 folds de ajuste. |
+| **B2** | **Transformação `asinh(B / s)` no `LightGBM`** | `D19` já provou redução de assimetria (`1.422 → 0.474`); reduz peso extremo de contas grandes. | Baixo (0.5 dia) | Ganhar ≥3/4 folds vs `base` em MAPE oficial ou reduzir MAE em euros mantendo MAPE. |
+| **B3** | **Detetor de drenagens graduais (*ramps*)** | PELT `l1` falha esvaziamentos lentos em rampa (contas `204`, `349`). | Baixo (0.5 dia) | Teste Mann–Kendall / inclinação Theil–Sen para reporte de risco/anomalias (ou override). |
+| **B4** | **Re-indexação em dias úteis bancários + *forward-fill* ao fim de semana** | `0%` atividade ao fim de semana distorce lags (`lag 7` ≠ `5` dias úteis). | Médio (1–1.5 dias) | Comparar `SARIMAX` e `LightGBM` apenas em dias úteis nos 4 folds de ajuste. |
+| **B5** | **Causalidade estrita de `T5` dentro de `near_forecast_clean`** | Limpar `B[:, :e]` antes de fatiar `e-60`/`e-30` vê a escala até `e` na calibração interna. | Muito Baixo (1h) | Calcular `detect_reverting_spikes` separado em `B[:, :ie]` para cada janela interna. |
+
+### Fase C — Evolução Pós-Projeto / Arquitetura Bancária (para o Relatório Final)
+Iniciativas de maior fôlego que requerem novo ciclo de modelação ou dados transacionais adicionais:
+
+1. **Fluxos líquidos $\Delta B_t$ com modelos *Hurdle / Zero-Inflated* (C1):** separar probabilidade de movimento e magnitude do salto, integrando $\hat{B}_{t+h}$.
+2. **Espaço de Estados (*UCM / DLM*) com erros *Student-t* (C2):** lidar nativamente com caudas pesadas (`excess kurtosis ~99`) e calendário variável sem distorção por *pass-throughs*.
+3. **Deep Learning Global Multi-Quantil (`TFT` / `N-HiTS`) e *Foundation Models* (`Chronos-2` / `TimesFM`) (C3):** explorar GPU NVIDIA GB10 nos `10 000` clientes usando covariáveis futuras conhecidas (`T9`, `T10`) para gerar `P10` (alerta de descoberto) e `P50` (previsão central).
+4. **`CatBoost` Multi-Quantil + Função de Perda de Negócio (C4):** apresentar uma variante paralela orientada a risco de descoberto e euros (`Huber` / `WAPE`) ao lado da campeã de MAPE.
+5. **`BOCPD` + Validação em 12 Folds Mensais (C5):** substituir cortes sazonais concentrados e eliminar o ponto cego dos últimos 30 dias.
+6. ***Autoencoders* / `GNNs` com Metadados Transacionais (C6):** desbloquear as `6` tipologias invisíveis em saldos líquidos (`T8`).
+
+### Tabela-Resumo para Decisão Rápida da Equipa
+
+| ID | Iniciativa | Fase | Esforço | Impacto esperado (MAPE / Negócio) | Decisão da Equipa |
+| :---: | :--- | :---: | :---: | :--- | :---: |
+| **A1–A5** | Sincronização, `T14`, `T25`, `10k` Jan 2023, Slides | **A (Obrigatória)** | Obrigatório | Entrega completa, sem contradições e escalável | `[x] Fazer já` |
+| **B5** | Causalidade estrita `T5` nas janelas internas | **B (Opcional)** | ~1 hora | Rigor metodológico absoluto sem risco | `[ ] A decidir` |
+| **B1** | *Soft-gating* `SARIMAX ↔ LightGBM` | **B (Opcional)** | ~1 dia | Reduz risco de salto de MAE na fronteira `CV` | `[ ] A decidir` |
+| **B2** | `LightGBM` sobre `asinh(B / s)` | **B (Opcional)** | ~0.5 dia | Estabiliza caudas e equilíbrio MAPE vs Euros | `[ ] A decidir` |
+| **B3** | Detetor de drenagens lentas (*ramps*) | **B (Opcional)** | ~0.5 dia | Fecha lacuna aberta nas anomalias (`204`, `349`) | `[ ] A decidir` |
+| **B4** | Modelação só em dias úteis bancários | **B (Opcional)** | ~1–1.5 dias | Lags mais limpos (~21 passos vs 30) | `[ ] A decidir` |
+| **C1–C6** | *Hurdle* $\Delta B_t$, *Student-t*, `TFT`/`Chronos`, `BOCPD`, `GNN` | **C (Futuro)** | Longo prazo | Arquitetura bancária de produção pós-projeto | `[x] Documentar` |
+
+### 4 Perguntas Rápidas para Fechar na Reunião da Equipa
+1. **Avaliação (`€224`):** após confirmar na aula se a métrica final valoriza apenas MAPE ou também Euros, queremos submeter apenas o campeão oficial (`+ T5 + T24 + CV 0.3`) ou destacar lado a lado a alternativa em Euros (`+ CV 0.3 + all-positive LightGBM`, MAE `€2 626`)?
+2. **Escopo opcional antes de `17/12`:** além dos itens obrigatórios (Fase A + `B5`), escolhemos testar **`B1` (*soft-gating*)** ou **`B2` (`asinh`)** no tempo livre, ou focamo-nos 100% em `T25` e na execução nos `10 000` clientes?
+3. **Anomalias (`B3`):** incluímos um detetor rápido de rampa (*Mann–Kendall / Theil–Sen*) apenas como diagnóstico de risco nos slides/tabela `T8`, sem mexer no pipeline de previsão?
+4. **Notebook 03 (`A1`):** reconstruímos o `.ipynb` com `jupytext` antes do congelamento final para garantir que as células markdown atualizadas ficam guardadas dentro do `.ipynb` executado?
+

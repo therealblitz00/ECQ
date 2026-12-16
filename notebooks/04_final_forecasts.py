@@ -17,38 +17,45 @@
 #
 # ## Executive Summary
 #
-# Accurate daily account balance forecasting supports three core banking objectives: proactive risk management (early
-# overdraft detection and dormant/drained account monitoring), personalised customer engagement (aligning financial
-# guidance with salary and pension cycles), and client-facing financial planning tools (projecting expected cash paths
-# and realistic uncertainty bands).
+# We forecast the closing balance of each of 500 accounts for every day from 1 to 30 January 2023. Good forecasts help
+# the bank in three ways: to spot overdrafts and accounts that are running dry, to time contact with clients around
+# their salary or pension, and to show clients where their balance is likely to go and how uncertain that is. The
+# notebook runs end to end from the single `DATA_PATH` in the first code cell. It needs only the CSV, placed next to the
+# notebook or in `../data/raw/`, and the Python packages `numpy`, `pandas`, `scipy`, `matplotlib`, `statsmodels`,
+# `statsforecast`, `lightgbm`, `ruptures` and `joblib` (`holidays` is optional). A full run takes about 5 to 10 minutes
+# on a laptop. Some per-account models are not exactly reproducible from run to run, so a new run gives slightly
+# different numbers from those quoted here (for example 557.5% instead of 555.9% for the official MAPE on the tuning
+# windows); the conclusions do not change.
 #
-# This self-contained notebook presents our complete end-to-end methodology, empirical justification of all modelling
-# decisions, historical out-of-sample validation, non-parametric uncertainty calibration, and final 30-day daily balance
-# forecasts (`2023-01-01` to `2023-01-30`). Executed directly from the single `DATA_PATH` parameter on the 500-account
-# development portfolio (and engineered to scale via vectorised matrix operations and parallel execution to 10,000
-# accounts), the pipeline establishes the following verified results:
+# These are the main results:
 #
-# - **Calendar repair restores business-day structure:** Shifting pre-`2022-08-07` labels back by one day and repairing
-#   the `2022-08-05` summed closing balance removes artificial Tuesday–Saturday activity, restoring pure Monday–Friday
-#   banking movements with 0.0% weekend activity.
-# - **Business-day segmented modelling outperforms uniform baselines across every metric:** Because `0.0%` of balance
-#   movements occur on weekends, modelling all three active segments strictly on Monday–Friday banking days (`20–22` steps
-#   per 30-day window) with weekend forward-fill eliminates non-trading lag dilution. Evaluated across four 30-day
-#   rolling-origin tuning folds (`2021-12-31`, `2022-09-02`, `2022-10-02`, `2022-11-01`), our final segmented pipeline
-#   reduces official MAPE (`|A - F| / (|A| + €1)`) from `860.27%` (naive last value) to `555.93%` (`66.43%` excluding
-#   the single largest error contributor per fold, vs `344.64%` naive excluding top contributor), cuts median per-account
-#   MAPE from `70.13%` to `65.61%`, cuts `MAPE (|A| >= €100)` from `92.37%` to `51.70%`, and lowers MAE from `€2,849.59`
-#   (calendar-day pipeline) to `€2,758.59` (`MASE 1.11`).
-# - **Untouched reserved-fold generalisation holds:** Evaluated once on December 2022 (`2022-12-01` cut-off), official
-#   MAPE improves from `237.89%` (naive) to `75.55%` (`68.13%` excluding top contributor), median per-account MAPE drops to
-#   `65.42%` (`68.81%` calendar-day baseline), and `MAPE (|A| >= €100)` falls from `72.23%` to `54.50%`.
-# - **Empirical intervals resolve non-Gaussian tails and support risk & depletion screening:** Because `0.0%` of stable
-#   accounts exhibit Gaussian ARIMA residuals (median excess kurtosis `99.3`), we calibrate asymmetric, scale-normalised
-#   empirical prediction intervals alongside a monotonic slow-drain risk detector (`Mann–Kendall` + `Theil–Sen`, reported
-#   strictly for risk monitoring without overriding point forecasts). Out-of-sample on the reserved fold, intervals achieve
-#   `74.74%` coverage (nominal 80%, median width `€1,236.33`) and `93.75%` coverage (nominal 95%, median width `€3,642.66`),
-#   while pairing point forecasts with an empirical overdraft-probability alert (`P(overdraft 30d) >= 0.25`) raises
-#   near-zero overdraft recall from `21.1%` (point forecast `< €0`) to `100.0%` (`46.6%` precision).
+# - **The calendar had to be repaired first.** Before 7 August 2022 each column held the closing balance of the
+#   previous day, and 5 August 2022 held the sum of two days. After the repair, balances move only from Monday to
+#   Friday: no weekend day shows a change.
+# - **Forecasting only business days helps.** Because balances never change at weekends, we forecast Monday to Friday
+#   only and repeat Friday's value on Saturday and Sunday. Against the same pipeline run on calendar days, this lowers
+#   the official MAPE (`|A - F| / (|A| + €1)`) on the four tuning windows from 558.91% to 555.93%, the median
+#   per-account MAPE from 69.70% to 65.61% and the mean absolute error from €2,850 to €2,759. Part of the gain comes
+#   from the two tuning windows that start on a Saturday, when the balance cannot move. January 2023 starts on a
+#   Sunday, so we expect a smaller gain there.
+# - **The pipeline beats the last balance in percentages, not in euros.** On the tuning windows the official MAPE
+#   falls from 860.27% for the last balance to 555.93% (66.43% against 344.64% without the largest contributor of each
+#   window), and the MAPE on balances of at least €100 falls from 92.37% to 51.70%. The mean absolute error, however,
+#   is higher than that of the last balance: €2,759 against €2,472 on the tuning windows, and €2,744 against €1,243 in
+#   December 2022.
+# - **A forecast of zero has a lower average official MAPE.** Forecasting €0 every day scores 98.6% on the tuning
+#   windows, against our 555.9%. One account (328) explains it: in November 2022 it pushes every level forecast to about
+#   2,000%. Without the largest contributor of each window our pipeline scores 66.4%, far below the 98.6% of zero.
+# - **December 2022 confirms the percentages, with one caveat.** We kept December 2022 out of the tuning windows.
+#   There the official MAPE falls from 237.89% for the last balance to 75.55%. The median per-account MAPE is 65.42%:
+#   better than the calendar-day pipeline (68.81%), but worse than the last balance (60.02%). December was also read
+#   for five candidate versions in section 3.3, so it is no longer a fully untouched test.
+# - **The intervals are useful; the overdraft alert is not yet.** The forecast errors are far from normal (none of the
+#   stable accounts passes the Jarque–Bera test), so we build intervals from past errors instead of the normal
+#   formula. In December 2022 they contain 74.7% of the actual balances for a nominal 80% and 93.8% for a nominal 95%.
+#   An alert on a 25% probability of overdraft finds every near-zero account that goes negative, but only because it
+#   flags 193 of the 198 near-zero accounts. A negative last balance is a sharper signal: it classifies 74.2% of those
+#   accounts correctly, against 48.0% for the alert.
 
 # %% [markdown]
 # ## 1. Setup, Data Audit, and Calendar Repair
@@ -109,7 +116,7 @@ ADOPTED_GUARDS = (True, False)  # 30-day recent-range guard enabled; level-shift
 N_JOBS = -1                 # parallel worker count (-1 uses all available cores)
 RANDOM_STATE = 42
 
-PROJECT_ROOT = next(d for d in [Path.cwd(), *Path.cwd().parents] if (d / "requirements.txt").exists())
+PROJECT_ROOT = next((d for d in [Path.cwd(), *Path.cwd().parents] if (d / "requirements.txt").exists()), Path.cwd())
 RESULTS_DIR = PROJECT_ROOT / "data" / "final"
 FIGURES_DIR = PROJECT_ROOT / "reports" / "figures" / "final"
 saved_files = []
@@ -119,7 +126,7 @@ t_start = time.time()
 def resolve_path(p):
     """Resolve data path relative to the notebook directory, project root, or raw data folder."""
     p = Path(p)
-    for cand in (p, Path.cwd().parent / p, PROJECT_ROOT / "data" / "raw" / p.name):
+    for cand in (p, Path.cwd() / p.name, Path.cwd().parent / p, PROJECT_ROOT / "data" / "raw" / p.name):
         if cand.exists():
             return cand
     raise FileNotFoundError(f"Data file not found: {p}")
@@ -293,13 +300,12 @@ print("January 2023 day-8 pension settlement date:",
 #   (shifted to the next business day over weekends), paying `~2.05×` in July and `~2.08×` in December — matching
 #   Portuguese pension subsidy conventions. In January 2023, day 8 falls on a Sunday, so the pension rule lands on
 #   Monday `2023-01-09` with an ordinary payout level.
-# - **Stationarity, over-differencing, and independence:** Joint ADF and KPSS tests indicate that `77.2%` of series are
-#   non-stationary or subject to structural level shifts in levels (`29.4%` unit root, `47.8%` conflicting/level-shift),
-#   whereas `99.0%` become stationary after first differencing (`d = 1`). Applying seasonal differencing (`D = 1`) raises
-#   innovation variance (over-differencing); therefore, we model monthly and calendar dynamics using exogenous regressors
-#   and calendar/payday phase profiles rather than seasonal ARIMA differencing. Prewhitened cross-correlations across 300
-#   sampled account pairs remain near chance rates (median lag-0 CCF `0.005`), confirming that accounts can be modelled
-#   independently without multivariate vector autoregression.
+# - **Stationarity, over-differencing, and independence:** The ADF and KPSS tests together indicate that 77.2% of the
+#   series are not stationary in level, or show level shifts (29.4% have a unit root, 47.8% give conflicting answers).
+#   After one difference (`d = 1`), 99.0% are stationary. A seasonal difference (`D = 1`) makes the errors more
+#   variable, a sign of over-differencing, so we bring the month in through calendar regressors and payday profiles
+#   instead of a seasonal ARIMA. Once each account's own autocorrelation is removed, the correlation between pairs of
+#   accounts (300 random pairs) is close to zero (median 0.005), so each account can be modelled on its own.
 #
 # ### 2.2 Segmentation Choice: Operational Rules vs Unsupervised Clustering
 #
@@ -308,10 +314,11 @@ print("January 2023 day-8 pension settlement date:",
 # feature sets, scalings, algorithms, and 744 automated `tsfresh` features) against an operational rule-based segmentation
 # computed causally over the trailing 365 days prior to each cut-off.
 #
-# **Result & Decision.** While `k = 2` unsupervised clustering was internally stable (`ARI = 0.93`), it explained only `34.0%`
-# of cross-account forecast difficulty (`η² = 0.340`), compared with `51.8%` (`η² = 0.518`) for the four rule-based
-# segments — because MAPE difficulty depends directly on proximity to zero and relative balance volatility. We therefore
-# adopt the four causal operational segments:
+# **Result & Decision.** The two clusters of `k`-means were stable (`ARI = 0.93`), but they explained only 34.0% of
+# the differences in forecast difficulty between accounts (`η² = 0.340`), against 51.8% (`η² = 0.518`) for the four
+# rule-based segments. The reason is that MAPE difficulty depends directly on how close a balance is to zero and how
+# much it moves. These shares were measured in Sprint 1 with a stable/volatile threshold of 0.5; the final pipeline
+# uses 0.3. We therefore adopt the four segments:
 # 1. `dormant`: trailing 365-day activity share `< 5%`.
 # 2. `near-zero / overdraft`: `> 25%` of days with `|balance| < €100` or `balance < €0`.
 # 3. `stable positive`: remaining accounts with coefficient of variation `CV = std / |mean| < 0.3`.
@@ -329,11 +336,13 @@ print("January 2023 day-8 pension settlement date:",
 # robustness against single-account percentage spikes, every overall result is also reported *without the single largest
 # error contributor* of each fold.
 #
-# **Validation & statistical acceptance rule.** Models are tuned strictly causally on four 30-day rolling-origin cuts
-# (`2021-12-31`, `2022-09-02`, `2022-10-02`, `2022-11-01`) and tested once on an untouched reserved fold (`2022-12-01`
-# cut-off, forecasting `2022-12-02` to `2022-12-31`). A methodological change is adopted only if it lowers mean official
-# MAPE across the four tuning folds with the 95% paired account-level bootstrap confidence interval strictly below zero,
-# wins at least 3 of 4 tuning folds, and avoids degrading median per-account MAPE or `MAPE (|A| >= €100)`.
+# **Validation & statistical acceptance rule.** Models are tuned on four 30-day windows that start after the cuts
+# `2021-12-31`, `2022-09-02`, `2022-10-02` and `2022-11-01`, using only data before each cut. December 2022 (cut
+# `2022-12-01`, forecasting `2022-12-02` to `2022-12-31`) is kept out of the tuning. It was used to compare the five
+# candidate versions of section 3.3, so it is a held-out check rather than a test read only once. A change is adopted
+# only if it lowers the mean official MAPE on the four tuning windows, with the 95% paired bootstrap interval across
+# accounts entirely below zero, wins at least 3 of the 4 windows, and does not worsen the median per-account MAPE or
+# the MAPE on balances of at least €100.
 
 # %%
 def segments_cv(T, cv_threshold=CV_THRESHOLD):
@@ -443,13 +452,14 @@ plt.show()
 #   and stopped** and pinned to their last observed balance (`1.8%` vs `41.0%` baseline MAPE on tuning folds; `0.17%` vs
 #   `84.80%` on the reserved fold). Assigning dedicated median or trend models to other anomaly groups degraded overall MAPE
 #   by `+270.6 p.p.` (`0/4` folds) and was rejected.
-# - **Suspicious-activity & anomaly screening (descriptive compliance output):** Causal screening across 14 financial-crime
-#   typologies established that 6 are directly observable from daily closing balances (2 partial proxies; 6 require
-#   transaction-level counterparty metadata). Up to `2022-12-01`, the balance-only scanner identified `6` drained-and-stopped
-#   accounts (led by deep overdraft `152` and `328`), `70` rapid pass-through cases (`>= €2,500` inflow reverting within
-#   `<= 2` days; `17` with `>= 2` episodes), `6` reactivated dormant accounts, `18` sustained deep overdrafts, `11` round-sum
-#   structuring proxies, and `0` weekend movers — complemented by causal Isolation Forest and Local Outlier Factor (LOF)
-#   rankings across 12 behavioural features.
+# - **Suspicious-activity & anomaly screening (descriptive compliance output):** Of 14 financial-crime typologies, 6
+#   can be seen directly in daily closing balances, 2 only partly, and 6 need transaction-level data on
+#   counterparties. Up to `2022-12-01`, the balance-only scanner found 6 accounts with a large drop followed by much
+#   less activity (led by the deep overdrafts `152` and `328`). This screening definition is looser than the forecast
+#   override above, which flags 2 accounts at the same date (section 5). The scanner also found 70 rapid pass-through
+#   cases (an inflow of at least €2,500 that leaves within 2 days; 17 accounts with two or more), 6 reactivated
+#   dormant accounts, 18 sustained deep overdrafts, 11 round-sum proxies of structuring, and no weekend movements.
+#   Isolation Forest and Local Outlier Factor (LOF) rankings on 12 behavioural features complete the screening.
 #
 # | Component / Experiment | Purpose | Quantified Result (4 Tuning Folds unless noted) | Decision |
 # |---|---|---|---|
@@ -465,47 +475,53 @@ plt.show()
 #
 # ### 3.3 Post-Baseline Architectural Refinements & Stress Tests
 #
-# After locking the daily calendar-grid baseline (`558.91%` tuning MAPE / `77.22%` reserved MAPE), we ran five targeted
-# optimization and risk-engineering experiments strictly on the four tuning folds under the same acceptance rule:
+# After fixing the calendar-day pipeline (558.91% on the tuning windows, 77.22% in December 2022), we ran five more
+# experiments on the four tuning windows, under the same acceptance rule:
 #
-# 1. **Monday–Friday business-day re-indexing with weekend forward-fill:** Removing Saturday and Sunday columns (which
-#    exhibit `0.0%` balance change) before estimation reduces lag dilution in `SARIMAX` (`260` business days) and
-#    `LightGBM`, shortens the horizon from `30` calendar steps to `20–22` business-day steps, and forward-fills Friday
-#    forecasts across the weekend. Tested individually, business-day `SARIMAX` (`-1.38 p.p.`, `3/4` folds) and
-#    business-day `LightGBM` (`-0.32 p.p.`, `-€75.10` MAE, `-2.45 p.p.` median MAPE) improved directionally while the
-#    business-day near-zero profile passed outright (`-1.28 p.p.`, `95% CI [-1.49, -1.08]`, `3/4` folds). Combining
-#    business-day execution across **all segments** swept every metric: official MAPE dropped by **`-2.98 p.p.`** to
-#    **`555.93%`** (`95% CI [-6.64, -0.13]`, `3/4` folds), without top contributor dropped to `66.43%` (`-1.14 p.p.`),
-#    median per-account MAPE dropped by **`-4.09 p.p.`** to **`65.61%`**, `MAPE (|A| >= €100)` fell by **`-1.88 p.p.`**
-#    to **`51.70%`**, and MAE fell by **`-€91.00`** to **`€2,758.59`** (`95% CI [-€218.28, -€18.29]`, `MASE 1.11`).
-#    Generalisation held cleanly on the reserved fold (`75.55%` vs `77.22%` official; `65.42%` vs `68.81%` median). **Accepted.**
-# 2. **Strict inner-window causal Hampel spike cleaning:** Recomputing the reverting-spike Hampel filter separately inside
-#    each inner calibration sub-window (`e_bd - 44` and `e_bd - 22`) rather than sharing the full cut-off detection mask
-#    eliminated any sub-window scale leakage while maintaining identical performance (`0.000 p.p.` change). **Accepted.**
-# 3. **Monotonic slow-drain ramp detector (`Mann–Kendall` + `Theil–Sen`):** Evaluated over trailing 90-day windows for
-#    accounts not already flagged as step-drained (`start >= €500`, monotonic drop `>= 40%`, `tau <= -0.35`, `p < 0.01`),
-#    this detector captures gradual depletion ramps missed by `PELT` step detection (including known slow-drain cases
-#    such as accounts `204`, `349`, and `408`). However, overriding point forecasts via a full linear ramp (`+0.44 p.p.`,
-#    `1/4` folds), half-slope ramp (`+1.29 p.p.`, `1/4` folds), or last balance (`+4.52 p.p.`, `0/4` folds) all degraded
-#    official MAPE. We therefore **rejected forecast overrides** and integrated the detector **strictly as an operational
-#    risk flag** inside the account risk report (`slow_drain_risk`).
-# 4. **Inverse hyperbolic sine (`asinh`) target transforms in volatile `LightGBM`:** Three causal `asinh` target
-#    parameterisations — `asinh((A - ref) / typical)` (`-0.06 p.p.`, `CI [-0.32, +0.19]`, `+€139` MAE), half-scale
-#    `asinh((A - ref) / (0.5 * typical))` (`+0.17 p.p.`, `1/4` folds), and direct-balance `asinh(A / typical)`
-#    (`-1.46 p.p.`, `CI [-3.48, +0.16]`, median `+1.88 p.p.`, reserved MAE `+€640`) — failed the acceptance rule and were **rejected**.
-# 5. **Continuous sigmoid soft-gating between `SARIMAX` and `LightGBM` across `CV`:** Blending `SARIMAX` and `LightGBM`
-#    continuously with weights `w(CV) = 1 / (1 + exp((CV - c0) / tau))` calibrated causally on inner windows did not pass
-#    on official MAPE (`+0.08 p.p.`, `2/4` folds with volatile-trained LightGBM; `+0.61 p.p.`, `1/4` folds with all-positive
-#    LightGBM), though the all-positive soft blend lowered tuning MAE substantially by `-€216.33` to `€2,633.26` (`MASE 1.042`).
-#    **Rejected on official MAPE; documented as a euro-oriented deployment option.**
+# 1. **Business days only, with Friday repeated at the weekend:** Saturday and Sunday never show a balance change, so
+#    we remove them before estimation. A lag of one step then means one business day for the `SARIMAX` (260 business
+#    days of history) and the `LightGBM`, and the 30 calendar days to forecast become 20 to 22 business days. Friday's
+#    forecast is repeated on Saturday and Sunday. Tested one segment at a time, the business-day `SARIMAX` (`-1.38
+#    p.p.`, `3/4` windows) and the business-day `LightGBM` (`-0.32 p.p.`, `-€75.10` MAE, `-2.45 p.p.` median MAPE)
+#    improved without passing the rule, while the business-day near-zero profile passed (`-1.28 p.p.`, `95% CI [-1.49,
+#    -1.08]`, `3/4` windows). Applied to all segments together, it improved every measure against the calendar-day
+#    pipeline: the official MAPE fell by 2.98 points to 555.93% (`95% CI [-6.64, -0.13]`, `3/4` windows), 66.43%
+#    without the largest contributor (`-1.14 p.p.`), the median per-account MAPE fell by 4.09 points to 65.61%, the
+#    MAPE on balances of at least €100 by 1.88 points to 51.70%, and the mean absolute error by €91 to €2,758.59 (`95%
+#    CI [-€218.28, -€18.29]`). Part of the gain is a calendar effect: two tuning windows start on a Saturday, when the
+#    balance cannot move and the business-day forecast simply repeats Friday. In December 2022 the official MAPE was
+#    75.55% against 77.22%, and the median per-account MAPE 65.42% against 68.81% (the last balance has 60.02%).
+#    **Accepted.**
+# 2. **Spike cleaning recomputed inside each inner window:** The reverting-spike Hampel filter is computed again
+#    inside each inner calibration window (`e_bd - 44` and `e_bd - 22`) instead of reusing the mask computed at the
+#    cut. It changes no forecast (`0.000 p.p.`), so it does not pass the acceptance rule, which asks for a gain, and
+#    `00_phase_b_summary.csv` records it as rejected. We keep it only because it removes a possible leak in how the
+#    gate is tuned.
+# 3. **Slow-drain detector:** Over the last 90 days, for accounts not already flagged as drained (starting balance at
+#    least €500, fall of at least 40%), a Mann–Kendall test checks for a steady fall (`tau <= -0.35`, `p < 0.01`) and
+#    the Theil–Sen slope (the median of the slopes between all pairs of days) measures how fast it is. This catches
+#    gradual falls that the change-point detection misses, such as accounts `204`, `349` and `408`. Using it to change
+#    the forecast made the official MAPE worse: a full linear fall (`+0.44 p.p.`, `1/4` windows), half that slope
+#    (`+1.29 p.p.`, `1/4`) or the last balance (`+4.52 p.p.`, `0/4`). We therefore **do not change the forecasts** and
+#    use the detector **only as a risk flag** in the account risk report (`slow_drain_risk`).
+# 4. **`asinh` target in the volatile `LightGBM`:** The inverse hyperbolic sine compresses very large values. Three
+#    versions were tested: `asinh((A - ref) / typical)` (`-0.06 p.p.`, `CI [-0.32, +0.19]`, `+€139` MAE), the same
+#    with half the scale (`+0.17 p.p.`, `1/4` windows), and `asinh(A / typical)` (`-1.46 p.p.`, `CI [-3.48, +0.16]`,
+#    median `+1.88 p.p.`, December MAE `+€640`). None passed the acceptance rule, so all were **rejected**.
+# 5. **A smooth blend of `SARIMAX` and `LightGBM` instead of the hard `CV = 0.3` split:** The weight of the `SARIMAX`
+#    falls smoothly as the coefficient of variation grows, `w(CV) = 1 / (1 + exp((CV - c0) / tau))`, with `c0` and
+#    `tau` tuned on inner windows. It did not improve the official MAPE (`+0.08 p.p.`, `2/4` windows with the LightGBM
+#    trained on volatile accounts; `+0.61 p.p.`, `1/4` windows with the LightGBM trained on all positive accounts).
+#    The second version lowered the tuning MAE by €216 to €2,633 (`MASE 1.042`). **Rejected on the official MAPE;
+#    documented as an option if euros matter more.**
 #
 # | Additional Refinement Tested | Purpose | Quantified Result (4 Tuning Folds vs Calendar-Day Pipeline) | Decision |
 # |---|---|---|---|
-# | **Business-day re-indexing + weekend forward-fill (all segments)** | Align dynamics with banking days & cut weekend lag dilution | `-2.98 p.p.` to `555.93%` (`CI [-6.64, -0.13]`), `-4.09 p.p.` median, `-€91.0` MAE (`3/4`) | **Accepted** (integrated below) |
-# | **Strict inner-window Hampel spike cleaning** | Eliminate internal scale leakage during gate calibration | Exact `0.000 p.p.` parity with zero internal leakage | **Accepted** (integrated below) |
-# | **Slow-drain ramp detector (`Mann–Kendall` + `Theil–Sen`)** | Catch gradual drains missed by step change-point detection | Overrides `+0.44..+4.52 p.p.` (`0–1/4` folds); flags `204`, `349`, `408` | **Rejected** on forecasts; **risk-report only** |
-# | **`asinh` target transform in volatile `LightGBM`** | Compress heavy balance tails during tree training | `-0.06 p.p.` / `+€139` MAE (`dev`); `-1.46 p.p.` / `+1.88 p.p.` median (`abs`) | **Rejected** |
-# | **Sigmoid soft-gating (`SARIMAX <-> LightGBM` over `CV`)** | Smooth hard `CV = 0.3` split to avoid euro boundary jumps | `+0.08 p.p.` (`2/4`, volatile); `+0.61 p.p.` / `-€216.3` MAE (`1/4`, all-positive) | **Rejected** on MAPE (euro alternative) |
+# | **Business days only, Friday repeated at the weekend (all segments)** | Follow the days on which balances move | `-2.98 p.p.` to `555.93%` (`CI [-6.64, -0.13]`), `-4.09 p.p.` median, `-€91.0` MAE (`3/4`) | **Accepted** (integrated below) |
+# | **Spike cleaning recomputed inside each inner window** | Remove a possible leak in the tuning of the gate | `0.000 p.p.`: no change, so the rule is not met | **Kept as a leakage fix** (no gain; rejected by the rule) |
+# | **Slow-drain detector (`Mann–Kendall` + `Theil–Sen`)** | Catch gradual falls missed by change points | Overrides `+0.44..+4.52 p.p.` (`0–1/4` folds); flags `204`, `349`, `408` | **Rejected** on forecasts; **risk report only** |
+# | **`asinh` target in volatile `LightGBM`** | Compress very large balances during training | `-0.06 p.p.` / `+€139` MAE (`dev`); `-1.46 p.p.` / `+1.88 p.p.` median (`abs`) | **Rejected** |
+# | **Smooth blend (`SARIMAX <-> LightGBM` over `CV`)** | Avoid a jump at the `CV = 0.3` boundary | `+0.08 p.p.` (`2/4`, volatile); `+0.61 p.p.` / `-€216.3` MAE (`1/4`, all-positive) | **Rejected** on MAPE (euro alternative) |
 
 # %% [markdown]
 # ## 4. Final Production Forecasting Pipeline (Self-Contained Implementation)
@@ -1384,30 +1400,30 @@ def run_locked_pipeline(e):
 #
 # ### 5.1 Rolling-Origin Performance vs. Naive Baseline
 #
-# **Method.** We execute the locked segmented pipeline strictly out-of-sample across all four tuning cuts and once on the
-# untouched December 2022 reserved fold (`2022-12-02` to `2022-12-31`), comparing every metric directly against the naive
-# last-balance benchmark.
+# **Method.** We run the final pipeline on the four tuning windows and on December 2022 (`2022-12-02` to
+# `2022-12-31`), which was kept out of the tuning, and compare every metric with the last balance.
 #
-# **Purpose & Metric Trade-Off.** Under asymmetric percentage error (`|A - F| / (|A| + €1)`), predicting `€0` caps the
-# single-day penalty below `100%` whenever a client might fall close to zero, whereas missing zero on the upside produces
-# unbounded MAPE spikes. Consequently, the MAPE-optimal near-zero model outputs `€0` on `80.0%–83.7%` of days
-# (`80.0%–80.3%` in our final business-day pipeline; `86.2%–93.5%` when `|A| < €10`), limiting point-forecast
-# overdraft-episode recall to `17.9%–21.1%` (`94.7%–99.3%` precision), whereas naive achieves `36.5%–44.4%` overdraft
-# recall and lower euro error in that segment (`€495–€637` vs `€833–€841` MAE in calendar-day baseline audits). If
-# commercial deployment later weights euro error instead of MAPE, a ready variant training the global LightGBM across
-# all positive accounts at `CV = 0.3` cuts overall tuning MAE to `€2,626.0` (`MASE 1.04`, `69.38%` median MAPE,
+# **Purpose & Metric Trade-Off.** With the error `|A - F| / (|A| + €1)`, forecasting €0 for a balance close to zero
+# costs at most about 100% on that day, while forecasting a positive balance that then falls to zero can cost
+# thousands of percent. The forecast that minimises this MAPE therefore outputs €0 on most days of the near-zero
+# accounts (80.0% to 80.3% in the business-day pipeline; 86.2% to 93.5% when `|A| < €10`). As a result, a negative
+# point forecast finds only 17.9% to 21.1% of the overdraft episodes (with 94.7% to 99.3% precision), whereas the last
+# balance finds 36.5% to 44.4% and has a lower euro error in that segment (`€495–€637` against `€833–€841` MAE in the
+# calendar-day audits). If the bank later prefers euro error to MAPE, a ready variant trains the global LightGBM on
+# all positive accounts at `CV = 0.3` and cuts the tuning MAE to `€2,626.0` (`MASE 1.04`, `69.38%` median MAPE,
 # `559.35%` official MAPE).
 #
 # ### 5.2 Empirical Non-Parametric Prediction Intervals & Overdraft Risk Calibration
 #
-# **Method.** Residual diagnostics across all 138 `stable positive` accounts showed that while ARIMA/SARIMAX captures linear
-# autocorrelation (`92.75%` pass Ljung–Box at lag 7; `81.88%` at lag 14), **0.0% pass Jarque–Bera normality** (median
-# skewness `3.74`, median excess kurtosis `99.3`). Parametric Gaussian `±1.96 σ` bands are therefore misspecified. Instead,
-# we calibrate **non-parametric, scale-normalised empirical prediction intervals**: at cut `e`, each account's trailing
-# scale is `scale_i = max(median(|B_{i, e-90:e}|), €10)`, and historical normalised errors `(A_{i,h} - F_{i,h}) / scale_i`
-# from the four tuning folds are pooled by segment and horizon band (`1–7`, `8–15`, `16–30` days). Taking empirical
-# quantiles (`[q10, q90]` for 80% coverage, `[q025, q975]` for 95% coverage) yields asymmetric bands and empirical
-# daily overdraft probabilities `P(B_{i,h} < 0)` evaluated out-of-sample on the untouched reserved fold.
+# **Method.** The residual checks were run in notebook 03 on the 138 accounts that were stable under the earlier
+# threshold of 0.5; with the final threshold of 0.3 there are 76 to 84 stable accounts, depending on the cut. The
+# ARIMA and SARIMAX models leave little autocorrelation (92.75% pass the Ljung–Box test at lag 7; 81.88% at lag 14),
+# but **none passes the Jarque–Bera test of normality** (median skewness 3.74, median excess kurtosis 99.3). Normal
+# `±1.96 σ` bands would therefore be wrong. Instead we build **intervals from past errors**. At cut `e`, each
+# account's scale is `scale_i = max(median(|B_{i, e-90:e}|), €10)`. The past errors divided by that scale, `(A_{i,h} -
+# F_{i,h}) / scale_i`, are pooled from the four tuning windows by segment and by horizon (days 1–7, 8–15 and 16–30).
+# Their quantiles (`[q10, q90]` for 80%, `[q025, q975]` for 95%) give bands that need not be symmetric, and the daily
+# probabilities of overdraft `P(B_{i,h} < 0)`, which we check on December 2022.
 
 # %%
 t0_val = time.perf_counter()
@@ -1729,24 +1745,31 @@ if res_sample:
     plt.show()
 
 # %% [markdown]
-# **Validation Conclusion.** Out-of-sample on the untouched December 2022 reserved fold, the final business-day
-# segmented pipeline drops official MAPE from `237.89%` (naive) to `75.55%` (`68.13%` excluding the single top
-# contributor) and improves median per-account MAPE from `68.81%` (calendar-day baseline) to `65.42%` while holding
-# `54.50%` `MAPE (|A| >= €100)` (`72.23%` naive). Non-parametric empirical prediction intervals calibrated strictly on
-# the tuning folds achieve `74.74%` (80% nominal) and `93.75%` (95% nominal) out-of-sample coverage, while flagging
-# accounts with `P(overdraft 30d) >= 0.25` raises near-zero overdraft-episode recall from `21.1%` (point forecast
-# `< €0`) to `100.0%` (`46.6%` precision). Note that accounts pinned by the drained-and-stopped override conservatively
-# retain their underlying behavioral segment's normalized empirical error quantiles so upper uncertainty bands reflect
-# reactivation tail risk rather than falsely implying zero variance.
+# **Validation Conclusion.** In December 2022 the business-day pipeline lowers the official MAPE from 237.89% for the
+# last balance to 75.55% (68.13% without the largest contributor) and the MAPE on balances of at least €100 from
+# 72.23% to 54.50%. Two measures go the other way. The median per-account MAPE is 65.42%, better than the calendar-day
+# pipeline (68.81%) but worse than the last balance (60.02%), and the mean absolute error is €2,744 against €1,243 for
+# the last balance. The intervals built only from the tuning windows contain 74.74% of the December balances for a
+# nominal 80% and 93.75% for a nominal 95%, slightly fewer than intended. The overdraft alert at `P(overdraft 30d) >=
+# 0.25` finds 100% of the near-zero accounts that go negative, against 21.1% for a negative point forecast, but it
+# flags 193 of the 198 near-zero accounts, and only 46.6% of the flagged accounts go negative, close to the 45.5%
+# share of all near-zero accounts that do. So it hardly separates the accounts at risk from the others. A negative
+# last balance does better (precision 97.6%, recall 44.4%, 74.2% of accounts classified correctly against 48.0% for
+# the alert). The high tier `P >= 0.50` is precise (95.0%) but finds only 21.1% of these accounts, the same as a
+# negative point forecast. Accounts held at their last balance by the drained-and-stopped override keep the error
+# quantiles of their segment, so their upper bands allow for the account becoming active again.
 
 # %% [markdown]
 # ## 6. Final Production Run — January 2023 Forecasts (`2023-01-01` to `2023-01-30`)
 #
-# **Method.** With validation closed, we re-estimate the complete segmented pipeline on all observed history through
-# `2022-12-31` (`FINAL_CUT`) to predict the 30 daily balances from `2023-01-01` to `2023-01-30`. For production
-# prediction intervals, we pool normalised empirical errors across all five completed historical folds so December
-# subsidy volatility is represented alongside the rest of the year, then verify shape, finiteness, date boundaries,
-# and drained-account overrides via strict assertions.
+# **Method.** With validation closed, we fit the complete pipeline again on all history up to `2022-12-31`
+# (`FINAL_CUT`) and forecast the 30 daily balances from `2023-01-01` to `2023-01-30`. For the January intervals we
+# pool the scaled errors of all five past windows, so that the December subsidies are represented, and we check the
+# shape, the absence of missing values, the dates and the drained-account overrides with assertions.
+#
+# The total of the portfolio shown below should be read with care. Account 192 alone holds 62% of the total balance on
+# 31 December 2022 (€6.7 of €10.9 million), so the path of the total mostly follows one account, and we did not
+# validate forecasts of the total on the past windows. The fall it shows is not a forecast of the bank's deposits.
 
 # %%
 t0_prod = time.perf_counter()
@@ -1911,12 +1934,13 @@ print(f"Total production notebook runtime: {(time.time() - t_start) / 60:.2f} mi
 #
 # ### 8.1 Operational Deployment Recommendations
 #
-# 1. **Risk Management (Overdraft Alerts, Drained Accounts, and Slow-Drain Screening):** Deploy the business-day point
-#    forecasts for percentage-error planning alongside the empirical `P(overdraft 30d)` risk tier (`moderate >= 25%`,
-#    `high >= 50%`), the `80%` lower prediction bound, and the `slow_drain_risk` monitor (`04_jan2023_account_risk_summary.csv`
-#    and `04_jan2023_slow_drain_accounts.csv`). Notice that the monotonic slow-drain flag is strictly an early-warning risk
-#    signal and is never applied as a point-forecast override, preserving MAPE optimality while alerting relationship
-#    managers to gradual balance runoff alongside step-drained accounts (`152`, `328`).
+# 1. **Risk Management (Overdraft Alerts, Drained Accounts, and Slow-Drain Screening):** Use the point forecasts for
+#    planning measured in percentages. For overdraft alerts, a negative last balance is the sharpest signal we have.
+#    The high tier (`>= 50%`) is precise but finds only about one in five of the accounts that go negative. The
+#    moderate tier (`>= 25%`) flags almost every near-zero account, and most share the same probability, so it cannot
+#    rank them. The `slow_drain_risk` flag adds an early warning of gradual falls
+#    (`04_jan2023_account_risk_summary.csv` and `04_jan2023_slow_drain_accounts.csv`). The slow-drain flag never
+#    changes a point forecast. Drained-and-stopped accounts (`152`, `328`) are held at their last balance.
 # 2. **Proactive & Personalised Customer Service:** Anchor proactive liquidity nudges, credit-buffer offers, and savings
 #    prompts around each customer's inferred payday settlement date (`bday_end`, `bday_start`, `dom_next`, or `dom_prev`)
 #    and July/December subsidy flags — reaching `281/500` accounts (`56.2%`) ahead of foreseeable month-start outflows.

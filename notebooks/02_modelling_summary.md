@@ -12,7 +12,7 @@ No **Sprint 1** (`01_data_preparation.ipynb`), a experiência do *Oracle* revelo
   1. *Near-zero / Overdraft* (~39% das contas): contas que vivem perto de zero ou alternam sinal;
   2. *Stable positive* (~28% das contas): contas com saldo sempre positivo e baixo coeficiente de variação ($CV < 0.5$);
   3. *Volatile positive* (~33% das contas): contas positivas com flutuações e choques frequentes ($CV \ge 0.5$);
-  4. *Dormant* (~0.2% das contas): contas inativas sem transações há mais de 90 dias.
+  4. *Dormant* (~0.2% das contas): contas inativas com atividade inferior a 5% dos dias nos últimos 365 dias (`0` contas nos folds de validação do `medium`, `1` conta no histórico completo do Sprint 1).
 
 No **Sprint 2** (`02_modelling.ipynb`), a estratégia consistiu em desenhar uma **pipeline modular e especializada por segmento**, começando por resolver o "problema de nível" nas contas críticas e só depois modelar a dinâmica temporal (sazonalidade e tendências).
 
@@ -57,7 +57,7 @@ No fold 1, uma única conta no segmento estável sofreu uma quebra abrupta e imp
 
 ### Segmento 3: Volatile Positive (~33% da base)
 
-* **Pressuposto 1: Modelo Global Gradient Boosting (LightGBM):** Séries com choques irregulares beneficiam de um modelo transversal global treinado em todas as contas, prevendo desvios normalizados em relação à mediana recente de 30 dias: $y_t = \frac{A_t - \text{median}_{30}}{\text{IQR}_{30} + 1}$.
+* **Pressuposto 1: Modelo Global Gradient Boosting (LightGBM):** Séries com choques irregulares beneficiam de um modelo transversal global treinado em todas as contas, prevendo desvios normalizados em relação à mediana recente de 30 dias: $y_t = \frac{A_t - \text{median}_{30}}{\text{typical}_{90}}$, em que $\text{typical}_{90} = \max(\text{median}(|B_{90}|), 1\text{ \euro})$ é a mediana do saldo absoluto nos últimos 90 dias.
 * **Pressuposto 2: Função de Perda Ponderada (*MAPE-Weighted L1 Loss*):**
   * Perda L2 (MSE): **115.1%** de MAPE;
   * Perda L1 simples (MAE): **173.0%** de MAPE;
@@ -67,7 +67,7 @@ No fold 1, uma única conta no segmento estável sofreu uma quebra abrupta e imp
 * **Pressuposto 4: Rejeição do `tsfresh`:** 30 features automáticas aumentaram o tempo em 10 minutos sem benefício no erro (**99.3% vs. 97.7%**).
 
 ### Segmento 4: Dormant (~0.2% da base)
-* **Pressuposto:** Contas sem movimentos há mais de 90 dias representam saldos imobilizados. Previsão Ingénua plana (último valor observado).
+* **Pressuposto:** Contas com atividade inferior a 5% nos últimos 365 dias (`0` contas nos folds do `medium`). Previsão Ingénua plana (último valor observado).
 
 ---
 
@@ -84,7 +84,7 @@ No fold 1, uma única conta no segmento estável sofreu uma quebra abrupta e imp
 | **D07** | Volatile | Tuning de Complexidade de Árvores | `num_leaves=15` ótimo vs. 7 e 31 | **Aprovado** |
 | **D08** | Volatile | Zeramento de Previsões Baixas | Baixa erro de 93.0% para 89.3% | **Aprovado** |
 | **D09** | Volatile | Features Automáticas `tsfresh` | 99.3% vs. 97.7% (+10 min treino) | **Rejeitado** |
-| **D10** | Pipeline | Pipeline Integrada vs. Baseline Ingénuo | **464% vs. 736%** oficial; **68.6% vs. 78.4%** s/ outlier | **Aprovado** como campeão global |
+| **D10** | Pipeline | Pipeline Integrada vs. Baseline Ingénuo | **463.9% vs. 735.8%** oficial; **68.6% vs. 320.5%** s/ outlier; mediana **72.4% vs. 68.1%** | **Aceite apenas contra a previsão zero** (sem outlier); não aceite contra o último saldo na mediana típica |
 | **D11** | Pipeline | Seleção por Conta em Janela Interna | 471% vs. 464% oficial (sobreajustou) | **Rejeitado** pela regra de decisão estrita |
 
 ---
@@ -93,8 +93,8 @@ No fold 1, uma única conta no segmento estável sofreu uma quebra abrupta e imp
 
 | Métrica | Baseline Ingénuo (Sprint 1) | Pipeline Especializada (Sprint 2) | Ganho Relativo / Impacto |
 | :--- | :---: | :---: | :---: |
-| **MAPE Oficial (Média 5 Folds)** | **736.2%** | **464.1%** | **-272.1 p.p.** (Melhoria substancial) |
-| **MAPE Oficial (sem Outlier Top)** | **78.4%** | **68.6%** | **-9.8 p.p.** |
-| **Mediana Típica por Conta** | **72.4%** | **68.7%** | **-3.7 p.p.** (Cliente mediano melhor protegido) |
-| **MAPE em Saldos $\ge 100\text{ \euro}$** | **17.3%** | **16.6%** | **-0.7 p.p.** |
-| **WAPE (Erro Global em Euros)** | **11.2%** | **10.5%** | **-0.7 p.p.** (Redução de erro monetário absoluto) |
+| **MAPE Oficial (Média 5 Folds)** | **735.8%** | **463.9%** | **-271.9 p.p.** (Melhoria substancial) |
+| **MAPE Oficial (sem Outlier Top)** | **320.5%** | **68.6%** | **-251.9 p.p.** |
+| **Mediana Típica por Conta** | **68.1%** | **72.4%** | **+4.3 p.p.** (Piora na mediana global; razão da não aceitação contra *last balance*) |
+| **MAPE em Saldos $\ge 100\text{ \euro}$** | **88.3%** | **55.5%** | **-32.8 p.p.** |
+| **WAPE (Erro Global em Euros)** | **11.7%** | **17.3%** | **+5.6 p.p.** (Custo em euros de otimizar o MAPE perto de zero) |

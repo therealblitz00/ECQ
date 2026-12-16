@@ -274,7 +274,7 @@ Com 25 tarefas e a entrega amanhã, nem tudo cabe. A prioridade diz o que proteg
 
 **Implicações:** confirma que não faz sentido otimizar mais ordens ARIMA para intervalos paramétricos (`±1.96σ`), que falham sistematicamente nos dias de salto e sobrelotam períodos calmos; fundamenta intervalos empíricos / bootstrap por blocos na **T25**.
 
-### Tarefa 14. Correções de texto do Sprint 1 e reconciliação do Sprint 2 (fase 1, P2) — ALTERADA
+### Tarefa 14. Correções de texto do Sprint 1 e reconciliação do Sprint 2 (fase 1, P2) — CONCLUÍDA (`notebooks/01_data_preparation.py`)
 
 **Justificação:** a revisão do notebook 01 encontrou afirmações feitas antes da evidência (§4: "random walk" e "stationary" sem teste na secção) e explicações pouco claras (§3: porque se corrigiu o calendário).
 
@@ -337,13 +337,13 @@ Testados 4 grupos causais sobre o LightGBM `base` dentro do melhor pipeline atua
 
 **Implicações:** só vale a pena se o ganho for medível nas contas estáveis (28% da base). O ganho em euros deve ser reportado ao lado.
 
-### Tarefa 25. Intervalos de previsão (fase 3, P2) — NOVA
+### Tarefa 25. Intervalos de previsão (fase 3, P2) — CONCLUÍDA (`notebooks/04_final_forecasts.py`)
 
 **Justificação:** as previsões são só pontuais, e para o risco e o planeamento financeiro (os objetivos do banco) a incerteza importa.
 
 **Objetivo:** dar um intervalo de previsão a cada conta e verificar a sua cobertura.
 
-**Execução:** versão mínima: intervalos empíricos a partir dos erros de cada segmento nas janelas de validação (quantis dos erros por horizonte); cobertura a 80% e 95% nas janelas de teste. Se a T13 mostrar resíduos não normais, não usar os intervalos paramétricos do ARIMA.
+**Execução e resultados verificados (`medium-dataset.csv`, calibrado nos 4 folds de ajuste e testado no fold reservado `2022-12-02`):** implementados intervalos empíricos não-paramétricos normalizados pela escala recente (`scale_i = max(median(|B_{e-90:e}|), €10)`) por segmento e banda de horizonte (`1–7`, `8–15`, `16–30` dias) + probabilidades diárias de descoberto `P(B < 0)`. No fold reservado, a cobertura empírica atingiu **`75.85%`** (alvo 80%, largura mediana `€1 296.44`) e **`94.39%`** (alvo 95%, largura mediana `€3 829.13`), e o alerta `T25 P(overdraft 30d) >= 0.25` recuperou o *recall* de descoberto em `near-zero` de `20.0%` para **`100.0%`** (`46.6%` precisão). Para janeiro de 2023, os intervalos foram recalibrados com os 5 folds históricos completos e exportados em `data/final/`.
 
 **Implicações:** não muda o MAPE. Entra na apresentação como proposta de uso para o banco. Se não houver tempo, passa para a entrega final.
 
@@ -440,7 +440,7 @@ Se a avaliação final for em euros, a regra de decisão e o modelo das contas p
 | 1 | T1, T2, T3, T4 | Carga alta; T1 e T3 são P0, T2 e T4 P1 |
 | 2 | T5, T6, T7, T8, T23 | **Todas concluídas:** T5/T6 (`03_unusual_days_accounts.py`), T7/T8 (`03_typologies_purchases_t7_t8.py`) e T23 (`03_sprint2_rechecks_t23.py`: confirma rejeições two-step e auto-ts, dormant=0 no medium) |
 | 3 | T9, T10, T11, T12 | T9–T12 concluídas em `notebooks/drafts/03_calendar_payday.py` (T9/T10 base ativa; T11 `tol=1` melhoria direcional + robustez em euros; T12 rejeitada na previsão e mantida para T7/negócio) |
-| 4 | T13, T14, T15, T16, T21, T24, T25 | T16, T21 no notebook 03; T13 (`03_arima_residuals.py`), T15 (`03_gbm_features_t15.py`) e T24 (`03_sarimax_t24.py`: transita para §8) concluídas; faltam T14 e T25 (entrega final) |
+| 4 | T13, T14, T15, T16, T21, T24, T25 | **Todas concluídas:** T16, T21 no notebook 03; T13 (`03_arima_residuals.py`), T14 (`01_data_preparation.py`), T15 (`03_gbm_features_t15.py`), T24 (`03_sarimax_t24.py`: integrada na §8) e **T25** (`04_final_forecasts.py`) |
 | 5 | T17, T18, T19, T20, T22 | **Todas concluídas em `03_anomalies_optimization.py` (§§0–9):** T17 (integração total + execução limpa `198` células, `0` erros), T18/T20 (métricas+ICs), T19 (`+ T5 + T24 + CV 0.3`, `558.91%` ajuste / `77.22%` reservado, mediana `68.81%`), T22 (auditoria near-zero vs `0 €` e `naive`) |
 
 Se a Pessoa 4 ficar sobrecarregada, T24 pode passar para a Pessoa 2 (depois de T5 e T6) e T25 para a Pessoa 5 (depois da T19).
@@ -625,10 +625,10 @@ Sem estes itens a entrega final fica incompleta face ao plano e ao enunciado:
 
 | ID | O que fazer | Ficheiro / Alvo | Critério de Fecho |
 | :---: | :--- | :--- | :--- |
-| **A1** | Sincronizar texto do `03_anomalies_optimization.ipynb` e `README.md` com os CSVs finais (`10/12`) | `notebooks/03_anomalies_optimization.py` → `.ipynb` | Reconstruir `.ipynb` via `jupytext` (ou re-executar) para zero discrepâncias entre células markdown e CSVs. |
-| **A2** | Fechar `T14` (correções de texto no Sprint 1) e esclarecer referência `€224` | `notebooks/01_data_preparation.py` | Texto das §§3–4 corrigido em inglês sem alterar números; confirmar na aula se `€224` é MAE ou MedAE. |
-| **A3** | Implementar **`T25` (Intervalos de Previsão Empíricos / *Block Bootstrap*)** | Novo bloco / notebook final | Bandas a `80%` e `95%` calibradas por segmento e horizonte sobre erros históricos (dado `0%` normalidade em `T13`), com probabilidade estimada de descoberto `P(B < 0)`. |
-| **A4** | **Notebook de Produção (`large` ~10 000 contas) + Previsões Jan 2023** | Notebook de entrega final (ThinkStation PGX) | Correr pipeline fechado (`+ T5 + T24 + CV 0.3`), auditar `dormant` (`< 5%`) em 10 000 contas e exportar previsões de janeiro 2023 + tabela de anomalias (`T8`). |
+| **A1** | Sincronizar texto dos notebooks `01` (`T14`) e `03` (`§§7.3–8.3`) e `README.md` com os CSVs finais | `notebooks/01_data_preparation.py` & `03` → `.ipynb` | **Concluído:** `.ipynb` atualizados via `jupytext --update` preservando todos os outputs. |
+| **A2** | Esclarecer referência `€224` na aula | Apresentação / Relatório | Confirmar se `€224` é MAE ou MedAE e se é no mesmo dataset (`T14` já concluída). |
+| **A3** | Implementar **`T25` (Intervalos de Previsão Empíricos)** | `notebooks/04_final_forecasts.py` | **Concluído (`medium`):** cobertura `75.85%` (80%) / `94.39%` (95%) no fold reservado; *recall* de descoberto `100%` (`P>=0.25`). |
+| **A4** | **Notebook de Produção (`large` ~10 000 contas) + Previsões Jan 2023** | `notebooks/04_final_forecasts.ipynb` (`data/final/`) | **Pronto e validado em `medium`** (paridade exata `558.91%` / `77.22%`, `500×30` exportado); falta apenas mudar `DATA_PATH` para `large-dataset.csv` no ThinkStation PGX e auditar `dormant`. |
 | **A5** | Apresentação e visuais finais (incluindo leitura de negócio `T22`) | Slides / `reports/` | Explicar claramente o ganho em MAPE, o compromisso com euros (`MASE`) e a recomendação de alertas de descoberto em paralelo. |
 
 ### Fase B — Melhorias Opcionais de Alto Retorno (escolher 1–2 se sobrar tempo antes de `17/12`)

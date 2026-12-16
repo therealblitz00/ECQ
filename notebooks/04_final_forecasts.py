@@ -1,0 +1,1663 @@
+# ---
+# jupyter:
+#   jupytext:
+#     formats: py:percent
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#       format_version: '1.3'
+#   kernelspec:
+#     display_name: Python 3
+#     language: python
+#     name: python3
+# ---
+
+# %% [markdown]
+# # Millennium BCP × FEP · Predicting Daily Account Balances (30-Day Final Forecasts)
+#
+# ## Executive Summary
+#
+# Accurate daily account balance forecasting supports three core banking objectives: proactive risk management (early
+# overdraft detection and dormant/drained account monitoring), personalised customer engagement (aligning financial
+# guidance with salary and pension cycles), and client-facing financial planning tools (projecting expected cash paths
+# and realistic uncertainty bands).
+#
+# This self-contained notebook presents our complete end-to-end methodology, empirical justification of all modelling
+# decisions, historical out-of-sample validation, non-parametric uncertainty calibration, and final 30-day daily balance
+# forecasts (`2023-01-01` to `2023-01-30`). Executed directly from the single `DATA_PATH` parameter on the 500-account
+# development portfolio (and engineered to scale via vectorised matrix operations and parallel execution to 10,000
+# accounts), the pipeline establishes the following verified results:
+#
+# - **Calendar repair restores business-day structure:** Shifting pre-`2022-08-07` labels back by one day and repairing
+#   the `2022-08-05` summed closing balance removes artificial Tuesday–Saturday activity, restoring pure Monday–Friday
+#   banking movements with 0.0% weekend activity.
+# - **Segmented modelling outperforms uniform baselines across every metric:** Evaluated across four 30-day rolling-origin
+#   tuning folds (`2021-12-31`, `2022-09-02`, `2022-10-02`, `2022-11-01`), our segmented pipeline reduces official MAPE
+#   (`|A - F| / (|A| + €1)`) from `860.27%` (naive last value) to `558.91%` (`67.57%` excluding the single largest
+#   error contributor per fold, vs `344.64%` naive excluding top contributor), lowers median per-account MAPE from
+#   `70.13%` to `69.70%`, and cuts `MAPE (|A| >= €100)` from `92.37%` to `53.58%`.
+# - **Untouched reserved-fold generalisation holds:** Evaluated once on December 2022 (`2022-12-01` cut-off), official
+#   MAPE improves from `237.89%` (naive) to `77.22%` (`69.50%` excluding top contributor) and `MAPE (|A| >= €100)` falls
+#   from `72.23%` to `54.75%`.
+# - **Empirical intervals resolve non-Gaussian tails and lift overdraft recall to 100%:** Because 0.0% of stable accounts
+#   exhibit Gaussian ARIMA residuals (median excess kurtosis `99.3`), we calibrate asymmetric, scale-normalised empirical
+#   prediction intervals. Out-of-sample on the reserved fold, intervals achieve `75.85%` coverage (nominal 80%) and
+#   `94.39%` coverage (nominal 95%), while pairing point forecasts with an empirical overdraft-probability alert
+#   (`P(overdraft 30d) >= 0.25`) raises near-zero overdraft recall from `20.0%` (point forecast `< €0`) to `100.0%`.
+
+# %% [markdown]
+# ## 1. Setup, Data Audit, and Calendar Repair
+#
+# **Method.** We load the wide-format daily closing balance panel (`ACCOUNT_ID × date`), inspect missingness and
+# near-zero incidence, repair the accounting-date convention change discovered on `2022-08-07`, and build a unified daily
+# calendar table spanning `2020-01-02` through `2023-01-31`.
+#
+# **Purpose.** Before `2022-08-07`, column timestamps recorded the *previous* day's closing balance, causing banking
+# movements to appear on Tuesday–Saturday instead of Monday–Friday, and `2022-08-05` stored the sum of two consecutive
+# closing balances (`B(2022-08-04) + B(2022-08-05)`). Leaving this unfixed shifts every weekday regressor and monthly
+# payday by one day and injects a synthetic balance spike into historical training windows.
+#
+# **Result & Decision.** Subtracting `2022-08-06` (true close of `2022-08-05`) from the corrupted `2022-08-05` column,
+# shifting all labels prior to `2022-08-07` back by one calendar day, and propagating Saturday values from the adjacent
+# Sunday closes yields clean Monday–Friday activity (`0.0%` weekend balance changes). In the 500-account dataset, `~1%`
+# missing values occur exclusively as leading NaNs for accounts opened after `2020-01-02`; we preserve them unimputed to
+# avoid fabricating pre-opening history. Furthermore, `22.12%` of observed non-missing balances are negative, `17.02%` fall
+# within `€100` of zero, `2.43%` fall within `€10` (`21.88%`, `16.84%`, and `2.40%` across all panel columns), and
+# `358/500` accounts cross zero — motivating an explicit MAPE denominator offset and strict near-zero safeguards.
+
+# %%
+from pathlib import Path
+import time
+import warnings
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import lightgbm as lgb
+import ruptures as rpt
+from joblib import Parallel, delayed
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsforecast import StatsForecast
+from statsforecast.models import AutoARIMA, Naive
+from IPython.display import display
+
+try:
+    import holidays as _holidays
+except ImportError:
+    _holidays = None
+
+warnings.filterwarnings("ignore")
+pd.set_option("display.width", 160)
+pd.set_option("display.max_columns", 35)
+plt.rcParams["figure.figsize"] = (12, 4)
+
+# ---- Locked production parameters --------------------------------------------
+DATA_PATH = "../data/raw/medium-dataset.csv"   # switch to large-dataset.csv for 10,000-account evaluation
+HORIZON = 30                # 30-day forecast horizon (2023-01-01 to 2023-01-30)
+NEAR_ZERO = 100.0           # |balance| below this threshold (EUR) counts as near zero
+MAPE_OFFSET = 1.0           # EUR added to |actual| in the official MAPE denominator
+EPS = 1.0                   # floor (EUR) for scaling weights
+FIT_DAYS = 365              # history window used to fit SARIMAX per stable account
+CV_THRESHOLD = 0.3          # validated coefficient-of-variation threshold separating stable and volatile accounts
+ADOPTED_GUARDS = (True, False)  # 30-day recent-range guard enabled; level-shift guard disabled
+N_JOBS = -1                 # parallel worker count (-1 uses all available cores)
+RANDOM_STATE = 42
+
+PROJECT_ROOT = next(d for d in [Path.cwd(), *Path.cwd().parents] if (d / "requirements.txt").exists())
+RESULTS_DIR = PROJECT_ROOT / "data" / "final"
+FIGURES_DIR = PROJECT_ROOT / "reports" / "figures" / "final"
+saved_files = []
+t_start = time.time()
+
+
+def resolve_path(p):
+    """Resolve data path relative to the notebook directory, project root, or raw data folder."""
+    p = Path(p)
+    for cand in (p, Path.cwd().parent / p, PROJECT_ROOT / "data" / "raw" / p.name):
+        if cand.exists():
+            return cand
+    raise FileNotFoundError(f"Data file not found: {p}")
+
+
+def save_result(obj, name, description, index=True):
+    """Write a Series or DataFrame to data/final/<name>.csv and register it in the index table."""
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    df = obj.to_frame() if isinstance(obj, pd.Series) else obj
+    df.to_csv(RESULTS_DIR / f"{name}.csv", index=index)
+    saved_files.append({"file": f"{name}.csv", "description": description, "rows": df.shape[0], "columns": df.shape[1]})
+
+
+def save_figure(fig, name):
+    """Save figure to reports/figures/final/<name>.png."""
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIGURES_DIR / f"{name}.png", dpi=110, bbox_inches="tight")
+
+
+raw = pd.read_csv(resolve_path(DATA_PATH)).set_index("ACCOUNT_ID")
+raw.columns = pd.to_datetime(raw.columns)
+raw = raw.astype("float64")
+
+SWITCH_FIRST_NEW_LABEL = pd.Timestamp("2022-08-07")
+CORRUPTED_LABEL = pd.Timestamp("2022-08-05")
+NEXT_LABEL = pd.Timestamp("2022-08-06")
+
+
+def realign_calendar(wide):
+    """Return a wide balance panel where every column records that exact date's closing balance."""
+    old = wide.loc[:, wide.columns < SWITCH_FIRST_NEW_LABEL].copy()
+    new = wide.loc[:, wide.columns >= SWITCH_FIRST_NEW_LABEL]
+    if CORRUPTED_LABEL in old.columns and NEXT_LABEL in old.columns:
+        old[CORRUPTED_LABEL] = old[CORRUPTED_LABEL] - old[NEXT_LABEL]
+    old.columns = old.columns - pd.Timedelta(days=1)
+    out = pd.concat([old, new], axis=1)
+    full = pd.date_range(out.columns.min(), out.columns.max(), freq="D")
+    out = out.reindex(columns=full)
+    for g in full.difference(pd.concat([old, new], axis=1).columns):
+        out[g] = out[g + pd.Timedelta(days=1)]
+    return out
+
+
+def _easter_sunday(year):
+    """Compute Gregorian Easter Sunday (Butcher's algorithm) as a fallback when `holidays` is absent."""
+    a = year % 19
+    b, c = divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return pd.Timestamp(year=year, month=month, day=day + 1)
+
+
+def portugal_holidays(years):
+    """Return Portuguese public holiday timestamps covering `years`."""
+    if _holidays is not None:
+        return set(pd.Timestamp(d) for d in _holidays.Portugal(years=years))
+    fixed = [(1, 1), (4, 25), (5, 1), (6, 10), (8, 15), (10, 5), (11, 1), (12, 1), (12, 8), (12, 25)]
+    out = set()
+    for y in years:
+        for mo, da in fixed:
+            out.add(pd.Timestamp(year=y, month=mo, day=da))
+        easter = _easter_sunday(y)
+        out.add(easter - pd.Timedelta(days=2))
+        out.add(easter)
+        out.add(easter + pd.Timedelta(days=60))
+    return out
+
+
+def build_calendar_table(start_date, end_date):
+    """Construct daily banking calendar attributes from start_date through end_date inclusive."""
+    idx = pd.date_range(start_date, end_date, freq="D", name="date")
+    years = range(idx.min().year, idx.max().year + 1)
+    pt_hol = portugal_holidays(years)
+
+    df = pd.DataFrame(index=idx)
+    df["year"] = idx.year
+    df["month"] = idx.month
+    df["dom"] = idx.day
+    df["dow"] = idx.dayofweek
+    df["days_in_month"] = idx.days_in_month
+    df["days_to_month_end"] = df["dom"] - df["days_in_month"]
+    df["is_weekend"] = df["dow"] >= 5
+    df["is_holiday"] = idx.isin(pt_hol)
+    df["is_business_day"] = ~df["is_weekend"]
+    df["is_working_day"] = ~df["is_weekend"] & ~df["is_holiday"]
+
+    periods = idx.to_period("M")
+    b_mask = df["is_business_day"]
+    b_idx = idx[b_mask]
+    df["bday_of_month"] = pd.Series(pd.NA, index=idx, dtype="Int64")
+    df["bday_to_end"] = pd.Series(pd.NA, index=idx, dtype="Int64")
+    df.loc[b_idx, "bday_of_month"] = (
+        pd.Series(np.arange(len(b_idx)), index=b_idx).groupby(periods[b_mask]).rank(ascending=True).astype("Int64")
+    )
+    df.loc[b_idx, "bday_to_end"] = -(
+        pd.Series(np.arange(len(b_idx)), index=b_idx).groupby(periods[b_mask]).rank(ascending=False).astype("Int64") - 1
+    )
+
+    day8_dates = set()
+    for m in periods.unique():
+        d8 = pd.Timestamp(year=m.year, month=m.month, day=8)
+        while d8.dayofweek >= 5:
+            d8 += pd.Timedelta(days=1)
+        day8_dates.add(d8)
+    df["is_day8_rule"] = idx.isin(day8_dates)
+    df["is_july"] = df["month"] == 7
+    df["is_december"] = df["month"] == 12
+    df["is_extra_month"] = df["month"].isin([7, 12])
+    return df
+
+
+bal = realign_calendar(raw)
+B = bal.to_numpy()
+dB = np.diff(B, axis=1, prepend=np.nan)
+N_ACC, N_HIST = B.shape
+dates = bal.columns
+last_day = dates.max()
+
+cal_end = max(pd.Timestamp("2023-01-31"), last_day + pd.Timedelta(days=HORIZON))
+cal_table = build_calendar_table(dates.min(), cal_end)
+all_dates = cal_table.index
+dom = cal_table["dom"].to_numpy(dtype=np.int32)
+dow = cal_table["dow"].to_numpy(dtype=np.int32)
+forecast_dates = pd.date_range(last_day + pd.Timedelta(days=1), periods=HORIZON, freq="D")
+
+origins = [pd.Timestamp("2021-12-31")] + [last_day - pd.Timedelta(days=HORIZON * k) for k in (4, 3, 2, 1)]
+TUNING = origins[:4]
+RESERVED = origins[-1]
+col_index = {d: i for i, d in enumerate(dates)}
+cut = {o: col_index[o] + 1 for o in origins}
+FINAL_CUT = N_HIST
+
+
+def fold_name(o):
+    return str((o + pd.Timedelta(days=1)).date())
+
+
+# Verify calendar repair empirically on the loaded panel
+raw_diff = raw.diff(axis=1)
+raw_active_dow = pd.Series(
+    [(raw_diff.loc[:, raw.columns.dayofweek == d].abs() > 1e-6).mean().mean() * 100 for d in range(7)],
+    index=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], name="raw_active_pct",
+)
+rep_diff = bal.diff(axis=1)
+rep_active_dow = pd.Series(
+    [(rep_diff.loc[:, dates.dayofweek == d].abs() > 1e-6).mean().mean() * 100 for d in range(7)],
+    index=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], name="realigned_active_pct",
+)
+print(f"Loaded {N_ACC} accounts x {N_HIST} observed days ({dates.min().date()} to {last_day.date()})")
+print(f"Observed data profile: {100 * np.mean(B < 0):.2f}% negative | {100 * np.mean(np.abs(B) < 100):.2f}% |B| < EUR 100 | "
+      f"{100 * np.mean(np.abs(B) < 10):.2f}% |B| < EUR 10")
+print(f"Tuning origins: {[str(o.date()) for o in TUNING]} | Reserved test origin: {RESERVED.date()} | Production cut: {last_day.date()}")
+print(f"Forecast window: {forecast_dates[0].date()} to {forecast_dates[-1].date()} ({len(forecast_dates)} days)")
+print("January 2023 day-8 pension settlement date:",
+      cal_table.loc["2023-01-01":"2023-01-31"].query("is_day8_rule").index[0].strftime("%Y-%m-%d (%A)"))
+
+# %% [markdown]
+# ## 2. Exploratory Time-Series Diagnostics, Portfolio Segmentation, and Validation Protocol
+#
+# ### 2.1 Time-Series Dynamics and Calendar Structure
+#
+# - **Intra-month saw-tooth cash flows & pensions:** Across the realigned portfolio, balance changes follow a regular
+#   monthly saw-tooth cycle driven by business-day inflows on the 8th and the last two business days of each month,
+#   followed by concentrated outflows across days 1–5. Forty accounts (`8%`) receive regular inflows strictly on the 8th
+#   (shifted to the next business day over weekends), paying `~2.05×` in July and `~2.08×` in December — matching
+#   Portuguese pension subsidy conventions. In January 2023, day 8 falls on a Sunday, so the pension rule lands on
+#   Monday `2023-01-09` with an ordinary payout level.
+# - **Stationarity, over-differencing, and independence:** Joint ADF and KPSS tests indicate that `77.2%` of series are
+#   non-stationary or subject to structural level shifts in levels (`29.4%` unit root, `47.8%` conflicting/level-shift),
+#   whereas `99.0%` become stationary after first differencing (`d = 1`). Applying seasonal differencing (`D = 1`) raises
+#   innovation variance (over-differencing); therefore, we model monthly and calendar dynamics using exogenous regressors
+#   and calendar/payday phase profiles rather than seasonal ARIMA differencing. Prewhitened cross-correlations across 300
+#   sampled account pairs remain near chance rates (median lag-0 CCF `0.005`), confirming that accounts can be modelled
+#   independently without multivariate vector autoregression.
+#
+# ### 2.2 Segmentation Choice: Operational Rules vs Unsupervised Clustering
+#
+# **Method.** We compared an unsupervised pipeline (18 hand-crafted time-series features reduced to 5 PCA components
+# retaining `80%` variance, clustered via `k`-means into `k = 2` calm vs erratic groups; evaluated across 16 alternative
+# feature sets, scalings, algorithms, and 744 automated `tsfresh` features) against an operational rule-based segmentation
+# computed causally over the trailing 365 days prior to each cut-off.
+#
+# **Result & Decision.** While `k = 2` unsupervised clustering was internally stable (`ARI = 0.93`), it explained only `34.0%`
+# of cross-account forecast difficulty (`η² = 0.340`), compared with `51.8%` (`η² = 0.518`) for the four rule-based
+# segments — because MAPE difficulty depends directly on proximity to zero and relative balance volatility. We therefore
+# adopt the four causal operational segments:
+# 1. `dormant`: trailing 365-day activity share `< 5%`.
+# 2. `near-zero / overdraft`: `> 25%` of days with `|balance| < €100` or `balance < €0`.
+# 3. `stable positive`: remaining accounts with coefficient of variation `CV = std / |mean| < 0.3`.
+# 4. `volatile positive`: remaining accounts with `CV >= 0.3`.
+#
+# ### 2.3 Evaluation Metric, Rolling-Origin Validation, and Acceptance Criterion
+#
+# **Metric choice.** Because official MAPE (`mean(|A - F| / |A|)`) diverges whenever `A = 0` (`6` exact zeros and `2.43%`
+# of observations within `€10` of zero), we regularise the denominator explicitly as `|A| + €1`:
+# $$\text{MAPE}_{\text{official}} = \frac{100\%}{n} \sum_{t=1}^{n} \frac{|A_t - F_t|}{|A_t| + €1}$$
+# Sensitivity checks across `€0.5`, `€1.0`, and `€5.0` offsets confirmed identical model rankings. Alongside the official
+# percentage metric, we report two percentage companions — **median per-account MAPE** (preventing outlier near-zero
+# accounts from masking typical-client accuracy) and **MAPE on `|A| >= €100`** — plus scale-sensitive euro metrics
+# (**MAE (€)**, **median AE (€)**, **WAPE**) and **MASE relative to the naive last-balance baseline**. To verify
+# robustness against single-account percentage spikes, every overall result is also reported *without the single largest
+# error contributor* of each fold.
+#
+# **Validation & statistical acceptance rule.** Models are tuned strictly causally on four 30-day rolling-origin cuts
+# (`2021-12-31`, `2022-09-02`, `2022-10-02`, `2022-11-01`) and tested once on an untouched reserved fold (`2022-12-01`
+# cut-off, forecasting `2022-12-02` to `2022-12-31`). A methodological change is adopted only if it lowers mean official
+# MAPE across the four tuning folds with the 95% paired account-level bootstrap confidence interval strictly below zero,
+# wins at least 3 of 4 tuning folds, and avoids degrading median per-account MAPE or `MAPE (|A| >= €100)`.
+
+# %%
+def segments_cv(T, cv_threshold=CV_THRESHOLD):
+    """Causal four-segment rule computed strictly on the trailing 365 days of history matrix T."""
+    R = T[:, -365:]
+    dR = np.diff(R, axis=1)
+    valid = ~np.isnan(dR)
+    activity = np.sum((dR != 0) & valid, 1) / np.maximum(valid.sum(1), 1)
+    near = np.nanmean(np.where(np.isnan(R), np.nan, np.abs(R) < NEAR_ZERO), 1)
+    neg = np.nanmean(np.where(np.isnan(R), np.nan, R < 0), 1)
+    cv = np.nanstd(R, 1) / np.abs(np.nanmean(R, 1))
+    return np.select(
+        [activity < 0.05, (near > 0.25) | (neg > 0.25), cv < cv_threshold],
+        ["dormant", "near-zero / overdraft", "stable positive"],
+        default="volatile positive",
+    ).astype(object)
+
+
+seg_overview = pd.Series(segments_cv(B, CV_THRESHOLD)).value_counts()
+
+fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.0))
+x_w = np.arange(7)
+axes[0].bar(x_w - 0.18, raw_active_dow.to_numpy(), width=0.36, color="#9e9e9e", label="Raw labels (pre-switch shift)")
+axes[0].bar(x_w + 0.18, rep_active_dow.to_numpy(), width=0.36, color="#1f77b4", label="Realigned calendar")
+axes[0].set_xticks(x_w)
+axes[0].set_xticklabels(raw_active_dow.index)
+axes[0].set(title="Weekday activity before vs after calendar repair", ylabel="account-days with balance change (%)", ylim=(0, 95))
+axes[0].legend(frameon=False, fontsize=8.5)
+axes[0].grid(axis="y", alpha=0.25)
+
+seg_order = [s for s in ("near-zero / overdraft", "volatile positive", "stable positive", "dormant") if s in seg_overview.index]
+seg_vals = [int(seg_overview[s]) for s in seg_order]
+axes[1].barh(seg_order[::-1], seg_vals[::-1], color=["#8c564b", "#2ca02c", "#ff7f0e", "#1f77b4"][-len(seg_order):])
+for i, v in enumerate(seg_vals[::-1]):
+    axes[1].text(v + max(seg_vals) * 0.02, i, f"{v} ({100 * v / N_ACC:.1f}%)", va="center", fontsize=9)
+axes[1].set(title=f"Portfolio segmentation at {last_day.date()} (CV split = {CV_THRESHOLD})", xlabel="accounts", xlim=(0, max(seg_vals) * 1.28))
+axes[1].grid(axis="x", alpha=0.25)
+plt.tight_layout()
+save_figure(fig, "04_calendar_and_portfolio_overview")
+plt.show()
+
+# %% [markdown]
+# ## 3. Model Selection, Anomaly Detection, and Evidence-Based Decisions
+#
+# ### 3.1 Summary of Baselines and Segment Modelling Evolution
+#
+# Benchmark tests established that simple level forecasts cannot resolve near-zero accounts: across five historical folds,
+# the naive last-value baseline scored `735.8%` official MAPE (`860.3%` across the four tuning folds) and the 30-day
+# median scored `2,074.9%`, compared with a theoretical oracle best-constant bound of `42.9%`. Even predicting a constant
+# `€0` caps official MAPE just under `100%` (`97.0%` on near-zero accounts), explaining why model architecture must treat
+# near-zero dynamics, smooth positive balances, and erratic positive balances differently:
+#
+# 1. **Near-Zero / Overdraft (`spike-cleaned payday-aligned weighted-median profile + range guard`):**
+#    - **Payday-aligned weighted median:** Instead of fitting a calendar-day median across `day-of-month ± 2`, we causally
+#      identify each account's payday anchor (`bday_end`, `bday_start`, `dom_next`, or `dom_prev`, requiring `>= 60%`
+#      monthly inflow consistency; validated against a middle-of-month chance control showing only `0.4%` false-positive
+#      anchors) and take the `1/(|A| + €1)`-weighted median within `±1` day of signed payday phase (falling back to
+#      calendar-day `±2` where no payday exists). Inside the full pipeline, payday alignment improved official MAPE by
+#      `-0.24 p.p.` (`95% CI [-0.41, -0.02]`, `3/4` folds), median per-account MAPE by `-1.56 p.p.`, and `MAPE (|A| >= €100)`
+#      by `-0.51 p.p.`.
+#    - **Reverting-spike Hampel filter:** A vectorised Hampel detector (`half_win = 15, k = 6`) restricted to daily jumps
+#      reverting within `<= 2` days flags `0.323%` of observed days (cleanly isolating rapid pass-through spikes without
+#      suppressing genuine paydays). Interpolating these reverting spikes out of historical profile inputs improves
+#      near-zero MAPE by `-0.26 p.p.` (`95% CI [-0.54, -0.07]`, `4/4` folds).
+#    - **Sign-agreement gating and range guard:** Each horizon step multiplies the profile by a shrinkage factor (`{0.5, 1.0}`)
+#      or falls back to `€0` whenever historical sign agreement falls below a tuned inner-validation gate (`{0.6..1.0}`),
+#      clipped strictly inside the trailing 30-day `[min, max]` range. Removing the heuristic level-shift guard
+#      improved MAPE across all four folds (`-0.33 p.p.`, `4/4` folds), whereas removing the recent-range guard worsened
+#      error (`+0.26 p.p.`, `0/4` folds).
+#    - **Rejected alternatives:** Per-account choice among `{profile, zero, last balance}` (`+10.64 p.p.`, `0/4` folds), six
+#      two-step sign-and-magnitude models (`+4.70` to `+74.23 p.p.`, `0/4` folds), and truncating profile history to the
+#      current structural regime (`+1.92 p.p.`, `0/4` folds) all failed the acceptance criterion.
+#
+# 2. **Stable Positive (`per-account SARIMAX with calendar & payday regressors`):**
+#    - Per-account non-seasonal ARIMA outperformed exponential smoothing (ETS) and naive (`15.9%` vs `16.9%` excluding the
+#      largest contributor), whereas seasonal ARIMA (`s = 7`) did not improve accuracy.
+#    - Adding exogenous business-day, month-end (`bday_to_end >= -1`), day-8 pension rule, July/December extra-month, and
+#      account-specific payday-window dummies over a full `365`-day window reduced stable-segment MAPE by `-5.49 p.p.`
+#      (`95% CI [-13.46, -0.05]`) with zero stability-guard fallbacks. Truncating history to the current regime
+#      (`90–365` days) was rejected (`+0.06 p.p.`, `1/4` folds) because a full year is required to estimate post-payday
+#      mean reversion reliably.
+#
+# 3. **Volatile Positive (`global L1 LightGBM with MAPE weights and zeroing threshold`):**
+#    - Pooled across all volatile accounts every `15` days (`10` lag/level/profile features scaled by `max(median(|B_90|), €1)`
+#      and weighted by `typical / (|A| + €1)` capped at `10`), LightGBM outperformed all classical univariate models
+#      (`89%` vs `243%` naive inside the segment), aided by an inner-fold threshold (`zero_c`) that maps predictions below
+#      `c * typical` to `€0` when median MAPE rises by at most `10%`.
+#    - Adding four causal feature groups (`payday_clock`, calendar flags, `spending_speed`, `level_change`), automated
+#      `tsfresh`-style features (`+0.58 p.p.`, `1/4` folds), or Hampel spike-cleaning (`+0.72` to `+3.05 p.p.`) failed the
+#      official MAPE rule; however, `level_change` and `payday_clock` cut volatile MAE by `€662–€751` and remain documented
+#      candidates whenever commercial KPIs prioritise euro precision.
+#
+# 4. **Dormant Accounts & CV Split Integration (`CV = 0.3`):**
+#    - Accounts with `< 5%` active days (`1` account in the medium dataset, yielding `0` tuning account-folds) retain
+#      the naive last balance; empirical verification on dormant sub-cohorts scales directly on the 10,000-account dataset.
+#    - Combining the spike-cleaned payday profile, SARIMAX calendar regressors, and lowering the stable/volatile split from
+#      `CV = 0.5` to `CV = 0.3` jointly passed the strict acceptance rule (`-2.93 p.p.` overall official MAPE to `558.91%`,
+#      `95% CI [-6.52, -0.30]`, `3/4` folds; `-2.14 p.p.` without top contributor; median MAPE `-0.31 p.p.`; MAE `-€221.9`).
+#
+# ### 3.2 Structural Change Points, Anomaly Overrides, and Financial-Crime Screening
+#
+# - **PELT `l1` structural breaks & drained-account override:** Calibrated on synthetic step shifts (`penalty = 5 log n`,
+#   achieving `87%` shift recall at `1.8` breaks/year), PELT `l1` change-point detection replaces an earlier heuristic
+#   `20%`-minimum flag that misclassified 3 in 4 ordinary salary accounts (removing that flag cut artificial complexity while
+#   flagging true regime collapses). Accounts experiencing a large balance drop (`>= 3` units of normal movement) leaving
+#   `<= 10%` of prior balance or overdraft alongside a `>= 50%` drop in transaction activity are classified as **drained
+#   and stopped** and pinned to their last observed balance (`1.8%` vs `41.0%` baseline MAPE on tuning folds; `0.17%` vs
+#   `84.80%` on the reserved fold). Assigning dedicated median or trend models to other anomaly groups degraded overall MAPE
+#   by `+270.6 p.p.` (`0/4` folds) and was rejected.
+# - **Suspicious-activity & anomaly screening (descriptive compliance output):** Causal screening across 14 financial-crime
+#   typologies established that 6 are directly observable from daily closing balances (2 partial proxies; 6 require
+#   transaction-level counterparty metadata). Up to `2022-12-01`, the balance-only scanner identified `6` drained-and-stopped
+#   accounts (led by deep overdraft `152` and `328`), `70` rapid pass-through cases (`>= €2,500` inflow reverting within
+#   `<= 2` days; `17` with `>= 2` episodes), `6` reactivated dormant accounts, `18` sustained deep overdrafts, `11` round-sum
+#   structuring proxies, and `0` weekend movers — complemented by causal Isolation Forest and Local Outlier Factor (LOF)
+#   rankings across 12 behavioural features.
+#
+# | Component / Experiment | Purpose | Quantified Result (4 Tuning Folds unless noted) | Decision |
+# |---|---|---|---|
+# | Payday-aligned profile (`±1d`) + gating | Capture non-calendar pay cycles in near-zero accounts | `-0.24 p.p.` official MAPE (`CI [-0.41, -0.02]`), `3/4` folds, `-1.56 p.p.` median | **Accepted** |
+# | Reverting-spike Hampel filter (`k=6, R=2`) | Prevent 1–2 day pass-through spikes distorting near-zero profiles | `-0.26 p.p.` inside segment (`CI [-0.54, -0.07]`), `4/4` folds | **Accepted** |
+# | Level-shift guard removal (keep range guard) | Remove rule over-tuned on scored folds | `-0.33 p.p.` (`4/4` folds); removing range guard `+0.26 p.p.` (`0/4`) | **Accepted** (range guard only) |
+# | Drained-and-stopped PELT override | Hold last balance when active accounts drain and halt | `1.8%` vs `41.0%` tuning MAPE; `0.17%` vs `84.80%` reserved MAPE | **Accepted** |
+# | SARIMAX (`365d` + calendar + payday) + `CV=0.3` + cleaning | Jointly optimise positive and near-zero segments | `-2.93 p.p.` to `558.91%` (`CI [-6.52, -0.30]`), `3/4` folds, `-€221.9` MAE | **Accepted** |
+# | Per-account near-zero selector & 2-step models | Select or classify sign before predicting balance magnitude | `+10.64 p.p.` (`0/4` folds) & `+4.70..+74.23 p.p.` (`0/4` folds) | **Rejected** |
+# | Regime-truncated history (`90–365d`) for ARIMA/profiles | Adapt quickly after level shifts | `+0.06 p.p.` (`1/4` folds, ARIMA) & `+1.92 p.p.` (`0/4` folds, profile) | **Rejected** |
+# | Anomaly-specific trend/median overrides (non-drained) | Forecast steady trends and recent steps directly | `+270.6 p.p.` official MAPE (`0/4` folds) due to falling balances | **Rejected** |
+# | Volatile LightGBM extra features / `tsfresh` / spike cleaning | Enrich LightGBM covariates or remove training spikes | `0/4` to `2/4` folds; `-0.32 p.p.` / `-€254` MAE (all 4 features); `+0.58 p.p.` (`tsfresh`) | **Rejected** on MAPE (euro candidates kept) |
+
+# %% [markdown]
+# ## 4. Final Production Forecasting Pipeline (Self-Contained Implementation)
+#
+# Every adopted model component from Section 3 is assembled below using causal indexing (`B[:, :e]` strictly preceding
+# each cut column `e`), ensuring zero future information leakage across historical validation folds and the production
+# cut at `2022-12-31`.
+
+# %%
+def ape(actual, forecast, offset=MAPE_OFFSET):
+    """Absolute percentage error with a +EUR 1 offset in the denominator."""
+    return np.abs(actual - forecast) / (np.abs(actual) + offset)
+
+
+def mape_per_account(actual, forecast):
+    a = np.asarray(actual, float)
+    f = np.asarray(np.broadcast_to(forecast, a.shape), float)
+    ok = np.isfinite(a) & np.isfinite(f)
+    return 100 * np.nanmean(np.where(ok, ape(a, np.where(ok, f, 0.0)), np.nan), axis=1)
+
+
+M100 = f"MAPE |actual|>={NEAR_ZERO:.0f}"
+METRICS = ["MAPE (official)", "median per-account MAPE", M100, "WAPE", "MAE (EUR)", "median AE (EUR)", "sMAPE",
+           "MASE vs last balance"]
+
+
+def evaluate(actual, forecast, naive=None, offset=MAPE_OFFSET):
+    """Compute official MAPE, companion percentage metrics, euro errors, and MASE."""
+    a = np.asarray(actual, float)
+    f = np.broadcast_to(np.asarray(forecast, float), a.shape)
+    fin = np.isfinite(a) & np.isfinite(f)
+    big = fin & (np.abs(a) >= NEAR_ZERO)
+    err = np.abs(a[fin] - f[fin])
+    denom = np.abs(a[fin]) + np.abs(f[fin])
+    out = {
+        "MAPE (official)": 100 * np.mean(ape(a[fin], f[fin], offset)),
+        "median per-account MAPE": float(np.nanmedian(mape_per_account(a, f))),
+        M100: 100 * np.mean(ape(a[big], f[big], offset)) if big.any() else np.nan,
+        "WAPE": 100 * err.sum() / max(np.abs(a[fin]).sum(), EPS),
+        "MAE (EUR)": float(err.mean()),
+        "median AE (EUR)": float(np.median(err)),
+        "sMAPE": 100 * np.mean(np.where(denom > 0, 2 * err / np.where(denom > 0, denom, 1.0), 0.0)),
+    }
+    if naive is not None:
+        nv = np.broadcast_to(np.asarray(naive, float), a.shape)
+        out["MASE vs last balance"] = float(err.sum() / max(np.abs(a[fin] - nv[fin]).sum(), EPS))
+    else:
+        out["MASE vs last balance"] = np.nan
+    return out
+
+
+def metrics_without_top(actual, forecast, naive=None):
+    """Recompute all metrics after removing the single account with the highest cumulative percentage error."""
+    f = np.broadcast_to(np.asarray(forecast, float), actual.shape)
+    keep = np.arange(len(actual)) != np.nanargmax(np.nansum(ape(actual, f), 1))
+    nv = None if naive is None else np.broadcast_to(naive, actual.shape)[keep]
+    return evaluate(actual[keep], f[keep], nv)
+
+
+def fill(x, fallback):
+    return np.where(np.isfinite(x), x, fallback)
+
+
+def weighted_median_inv(A):
+    """Row-wise weighted median minimising sum |a - c| / (|a| + EUR 1), ignoring NaN entries."""
+    valid = np.isfinite(A)
+    w = np.where(valid, 1.0 / (np.abs(np.where(valid, A, 0.0)) + MAPE_OFFSET), 0.0)
+    order = np.argsort(np.where(valid, A, np.inf), axis=1)
+    As = np.take_along_axis(A, order, 1)
+    cw = np.cumsum(np.take_along_axis(w, order, 1), 1)
+    tot = cw[:, -1]
+    idx = (cw >= tot[:, None] / 2).argmax(1)
+    return np.where(tot > 0, As[np.arange(len(A)), idx], np.nan)
+
+
+# %%
+# ---- Causal Payday Anchor Detection & Shared Calendar Phase Matrices ---------
+MIN_INFLOW_EUR = 5.0
+PAYDAY_MIN_SHARE = 0.60
+EXTRA_RATIO_MIN = 1.50
+TYPE_PRIORITY = {"bday_end": 4, "dom_next": 3, "bday_start": 2, "dom_prev": 1}
+
+
+def build_anchor_schedule(cal_df):
+    """Generate candidate monthly payday settlement dates under four calendar rules."""
+    periods = cal_df.index.to_period("M").unique()
+    anchor_keys = (
+        [("bday_end", b) for b in (0, -1, -2)]
+        + [("bday_start", b) for b in (1, 2, 3)]
+        + [("dom_next", k) for k in range(1, 31)]
+        + [("dom_prev", k) for k in range(1, 31)]
+    )
+    rows = {}
+    for m in periods:
+        d0, d1 = m.to_timestamp(how="start"), m.to_timestamp(how="end")
+        sub = cal_df.loc[d0:d1]
+        dim = d1.day
+        rec = {}
+        for b in (0, -1, -2):
+            rec[("bday_end", b)] = sub.index[sub["bday_to_end"] == b][0]
+        for b in (1, 2, 3):
+            rec[("bday_start", b)] = sub.index[sub["bday_of_month"] == b][0]
+        for k in range(1, 31):
+            dk = pd.Timestamp(year=m.year, month=m.month, day=min(k, dim))
+            dn = dk
+            while dn.dayofweek >= 5:
+                dn += pd.Timedelta(days=1)
+            rec[("dom_next", k)] = dn
+            dp = dk
+            while dp.dayofweek >= 5:
+                dp -= pd.Timedelta(days=1)
+            rec[("dom_prev", k)] = dp
+        rows[m] = rec
+    return anchor_keys, rows
+
+
+anchor_keys, anchor_schedule = build_anchor_schedule(cal_table)
+anchor_to_id = {ak: i for i, ak in enumerate(anchor_keys)}
+tie_bonus = np.array([TYPE_PRIORITY[k[0]] * 1e-6 for k in anchor_keys])
+
+day_to_col = {d: i for i, d in enumerate(dates)}
+all_periods = dates.to_period("M")
+u_months = all_periods.unique()
+valid_obs = np.isfinite(dB)
+
+top_in_mask = np.zeros(dB.shape, dtype=bool)
+month_observed = np.zeros((N_ACC, len(u_months)), dtype=bool)
+for mi, m in enumerate(u_months):
+    cols = np.flatnonzero(all_periods == m)
+    month_observed[:, mi] = valid_obs[:, cols].any(axis=1)
+    sub_dB = np.where(dB[:, cols] >= MIN_INFLOW_EUR, dB[:, cols], -np.inf)
+    best_col = np.argmax(sub_dB, axis=1)
+    has_in = np.max(sub_dB, axis=1) > 0
+    rows_idx = np.flatnonzero(has_in)
+    top_in_mask[rows_idx, cols[best_col[rows_idx]]] = True
+
+
+def _precompute_anchor_hits(ev_mask):
+    n_acc, n_anc, n_m = N_ACC, len(anchor_keys), len(u_months)
+    hit_exact = np.zeros((n_acc, n_anc, n_m), dtype=bool)
+    hit_tol1 = np.zeros((n_acc, n_anc, n_m), dtype=bool)
+    matched_amt = np.full((n_acc, n_anc, n_m), np.nan, dtype=np.float32)
+    for mi, m in enumerate(u_months):
+        for ai, ak in enumerate(anchor_keys):
+            j = day_to_col.get(anchor_schedule[m][ak])
+            if j is None:
+                continue
+            hit_exact[:, ai, mi] = ev_mask[:, j]
+            lo, hi = max(0, j - 1), min(N_HIST, j + 2)
+            win = ev_mask[:, lo:hi]
+            h1 = win.any(axis=1)
+            hit_tol1[:, ai, mi] = h1
+            if h1.any():
+                vals = np.where(win[h1], dB[h1, lo:hi], np.nan)
+                matched_amt[h1, ai, mi] = np.nanmax(vals, axis=1)
+    return hit_exact, hit_tol1, matched_amt
+
+
+top_exact, top_tol1, top_amt = _precompute_anchor_hits(top_in_mask)
+
+
+def detect_paydays(end_date, min_share=PAYDAY_MIN_SHARE, extra_ratio=EXTRA_RATIO_MIN, min_months=6):
+    """Detect each account's recurring payday anchor strictly from complete months <= end_date."""
+    end_ts = pd.Timestamp(end_date)
+    complete_m = np.array([m.to_timestamp(how="end") <= end_ts for m in u_months])
+    m_sel = u_months[complete_m]
+    m_years = np.array([m.year for m in m_sel])
+    m_nums = np.array([m.month for m in m_sel])
+
+    obs_cnt = month_observed[:, complete_m].sum(axis=1)
+    denom = np.maximum(obs_cnt, 1)[:, None]
+    s_tol1 = top_tol1[:, :, complete_m].sum(axis=2) / denom
+    s_exact = top_exact[:, :, complete_m].sum(axis=2) / denom
+
+    score = s_tol1 + 1e-3 * s_exact + tie_bonus[None, :]
+    best_i = np.argmax(score, axis=1)
+    idx_acc = np.arange(N_ACC)
+    best_s1 = s_tol1[idx_acc, best_i]
+    best_se = s_exact[idx_acc, best_i]
+    has_payday = (obs_cnt >= min_months) & (best_s1 >= min_share)
+
+    A_best = top_amt[idx_acc, best_i, :][:, complete_m].astype(float)
+    ratios_jul, ratios_dec = [], []
+    for y in np.unique(m_years):
+        in_y = m_years == y
+        ord_mask = in_y & ~np.isin(m_nums, [7, 12])
+        if not ord_mask.any():
+            continue
+        ord_med = np.nanmedian(A_best[:, ord_mask], axis=1)
+        ord_med = np.where(ord_med > 0, ord_med, np.nan)
+        if (in_y & (m_nums == 7)).any():
+            ratios_jul.append(np.nanmedian(A_best[:, in_y & (m_nums == 7)], axis=1) / ord_med)
+        if (in_y & (m_nums == 12)).any():
+            ratios_dec.append(np.nanmedian(A_best[:, in_y & (m_nums == 12)], axis=1) / ord_med)
+
+    jul_ratio = np.nanmedian(np.column_stack(ratios_jul), axis=1) if ratios_jul else np.full(N_ACC, np.nan)
+    dec_ratio = np.nanmedian(np.column_stack(ratios_dec), axis=1) if ratios_dec else np.full(N_ACC, np.nan)
+    extra_jul = has_payday & (jul_ratio >= extra_ratio)
+    extra_dec = has_payday & (dec_ratio >= extra_ratio)
+
+    anchor_type = np.where(has_payday, [anchor_keys[i][0] for i in best_i], "none")
+    anchor_val = np.where(has_payday, [anchor_keys[i][1] for i in best_i], 0)
+    anchor_label = np.where(has_payday, [f"{anchor_keys[i][0]}:{anchor_keys[i][1]}" for i in best_i], "none")
+    return pd.DataFrame({
+        "has_payday": has_payday, "anchor_label": anchor_label, "anchor_type": anchor_type,
+        "anchor_val": anchor_val.astype(int), "share_tol1": np.round(best_s1, 3),
+        "share_exact": np.round(best_se, 3), "extra_jul": extra_jul, "extra_dec": extra_dec,
+    }, index=bal.index)
+
+
+def build_payday_phase_and_distances(cal_df):
+    """Precompute signed payday-cycle phase (-14..+15) and days elapsed since previous payday."""
+    ext_dates = pd.date_range("2019-12-01", (cal_df.index.max() + pd.Timedelta(days=45)).strftime("%Y-%m-%d"), freq="D")
+    b_ext = ext_dates[ext_dates.dayofweek < 5]
+    p_ext = b_ext.to_period("M")
+    b_end = pd.Series(-(pd.Series(np.arange(len(b_ext)), index=b_ext).groupby(p_ext).rank(ascending=False).to_numpy() - 1), index=b_ext)
+    b_sta = pd.Series(pd.Series(np.arange(len(b_ext)), index=b_ext).groupby(p_ext).rank(ascending=True).to_numpy(), index=b_ext)
+    a_dates = {ak: [] for ak in anchor_keys}
+    for m in ext_dates.to_period("M").unique():
+        d0, d1 = m.to_timestamp(how="start"), m.to_timestamp(how="end")
+        sub_e, sub_s = b_end.loc[d0:d1], b_sta.loc[d0:d1]
+        for b in (0, -1, -2):
+            a_dates[("bday_end", b)].append(sub_e.index[sub_e == b][0])
+        for b in (1, 2, 3):
+            a_dates[("bday_start", b)].append(sub_s.index[sub_s == b][0])
+        for k in range(1, 31):
+            dk = pd.Timestamp(year=m.year, month=m.month, day=min(k, d1.day))
+            dn = dk
+            while dn.dayofweek >= 5:
+                dn += pd.Timedelta(days=1)
+            a_dates[("dom_next", k)].append(dn)
+            dp = dk
+            while dp.dayofweek >= 5:
+                dp -= pd.Timedelta(days=1)
+            a_dates[("dom_prev", k)].append(dp)
+    target_ns = cal_df.index.to_numpy().astype("datetime64[D]")
+    phase = np.zeros((len(anchor_keys), len(cal_df)), dtype=np.int16)
+    ds_mat = np.zeros((len(anchor_keys), len(cal_df)), dtype=np.int16)
+    for ai, ak in enumerate(anchor_keys):
+        pdates = np.array(sorted(set(a_dates[ak])), dtype="datetime64[D]")
+        pos = np.searchsorted(pdates, target_ns, side="right") - 1
+        d_since = (target_ns - pdates[pos]).astype(np.int16)
+        d_to = (pdates[pos + 1] - target_ns).astype(np.int16)
+        ds_mat[ai] = d_since
+        phase[ai] = np.where(d_since <= 15, d_since, -d_to)
+    return phase, ds_mat
+
+
+signed_phase, days_since_mat = build_payday_phase_and_distances(cal_table)
+anchor_cache = {}
+
+
+def cached_anchor_ids(end_idx):
+    cut_date = dates[end_idx - 1]
+    key = cut_date.to_period("M")
+    if key not in anchor_cache:
+        p_df = detect_paydays(cut_date)
+        aids = np.full(N_ACC, -1, dtype=int)
+        for i, (hp, at, av) in enumerate(zip(p_df["has_payday"], p_df["anchor_type"], p_df["anchor_val"])):
+            if hp:
+                aids[i] = anchor_to_id[(at, int(av))]
+        anchor_cache[key] = (aids, p_df)
+    return anchor_cache[key][0]
+
+
+# %%
+# ---- Near-Zero Segment: Spike-Cleaned Payday-Aligned Profile ----------------
+Q_GRID, S_GRID = [0.6, 0.7, 0.8, 0.9, 1.0], [1.0, 0.5]
+
+
+def detect_reverting_spikes(T, half_win=15, k_thr=6.0, max_rev_days=2, rev_tol=0.35):
+    """Vectorised Hampel detector on daily moves requiring reversion near B[t-1] within `max_rev_days`."""
+    n_acc, n_t = T.shape
+    dT_l = np.diff(T, axis=1, prepend=np.nan)
+    abs_dT = np.abs(dT_l)
+    df_abs = pd.DataFrame(np.where(dT_l == 0, np.nan, abs_dT))
+    loc_med = df_abs.T.rolling(2 * half_win + 1, center=True, min_periods=5).median().T.to_numpy()
+    acc_scale = np.nanmedian(np.where(dT_l == 0, np.nan, abs_dT), axis=1, keepdims=True)
+    typ = np.maximum(np.nanmedian(np.abs(T), axis=1, keepdims=True), 1.0)
+    scale = np.maximum(np.maximum(np.where(np.isfinite(loc_med), loc_med, acc_scale), 0.05 * typ), 25.0)
+    jump_large = np.isfinite(dT_l) & (abs_dT > k_thr * scale)
+
+    flagged = np.zeros_like(jump_large, dtype=bool)
+    B_prev = np.roll(T, 1, axis=1)
+    B_prev[:, 0] = np.nan
+    for s in range(1, max_rev_days + 1):
+        B_fut = np.roll(T, -s, axis=1)
+        B_fut[:, -s:] = np.nan
+        reverted = np.isfinite(B_fut) & np.isfinite(B_prev) & (np.abs(B_fut - B_prev) <= rev_tol * abs_dT)
+        hit = jump_large & reverted & ~flagged
+        rows, cols = np.nonzero(hit)
+        for off in range(s):
+            c_off = cols + off
+            ok = c_off < n_t
+            flagged[rows[ok], c_off[ok]] = True
+    return flagged
+
+
+def clean_training_matrix(T, flagged):
+    Tc = np.where(flagged, np.nan, T)
+    out = pd.DataFrame(Tc).interpolate(axis=1, limit_area="inside").to_numpy()
+    return np.where(np.isfinite(T), np.where(np.isfinite(out), out, T), np.nan)
+
+
+def gated(P, C, q, s):
+    return np.where(C >= q, P * s, 0.0)
+
+
+def recent_range_guard(G, T, days=30):
+    lo, hi = np.nanmin(T[:, -days:], 1)[:, None], np.nanmax(T[:, -days:], 1)[:, None]
+    return np.where(G != 0, np.clip(G, lo, hi), 0.0)
+
+
+def aligned_profile_on_matrix(T_mat, end, tol=1, fallback_tol=2, mask=None):
+    """Payday-aligned weighted median profile with calendar-day fallback for non-payday accounts."""
+    aids = cached_anchor_ids(end)
+    sel = np.ones(N_ACC, dtype=bool) if mask is None else np.asarray(mask, dtype=bool)
+    has_pd = (aids >= 0) & sel
+    hist = np.arange(max(0, end - 365), end)
+    P, C = np.full((N_ACC, HORIZON), np.nan), np.full((N_ACC, HORIZON), np.nan)
+    no_pd = np.flatnonzero((aids < 0) & sel)
+    if len(no_pd):
+        hd = dom[hist]
+        T_no = T_mat[no_pd][:, hist]
+        last_no = T_mat[no_pd, end - 1]
+        for h in range(HORIZON):
+            diff = np.minimum(np.abs(hd - dom[end + h]), 31 - np.abs(hd - dom[end + h]))
+            X = T_no[:, diff <= fallback_tol]
+            med = weighted_median_inv(X)
+            P[no_pd, h] = np.where(np.isfinite(med), med, last_no)
+            C[no_pd, h] = np.nanmean(np.where(np.isnan(X), np.nan, np.sign(X) == np.sign(med)[:, None]), 1)
+    if has_pd.any():
+        pd_ids = np.flatnonzero(has_pd)
+        ph_mat = signed_phase[aids[pd_ids]][:, hist]
+        T_pd = T_mat[pd_ids][:, hist]
+        last_pd = T_mat[pd_ids, end - 1]
+        for h in range(HORIZON):
+            ph_tgt = signed_phase[aids[pd_ids], end + h]
+            diff = np.minimum(np.abs(ph_mat - ph_tgt[:, None]), 30 - np.abs(ph_mat - ph_tgt[:, None]))
+            X = np.where(diff <= tol, T_pd, np.nan)
+            med = weighted_median_inv(X)
+            P[pd_ids, h] = np.where(np.isfinite(med), med, last_pd)
+            C[pd_ids, h] = np.nanmean(np.where(np.isnan(X), np.nan, np.sign(X) == np.sign(med)[:, None]), 1)
+    return P, C
+
+
+def near_forecast_clean(e, m_nz, guard=ADOPTED_GUARDS):
+    """Spike-cleaned payday-aligned near-zero forecast learned strictly before cut column `e`."""
+    T_raw = B[:, :e]
+    Tc = clean_training_matrix(T_raw, detect_reverting_spikes(T_raw, half_win=15, k_thr=6.0, max_rev_days=2, rev_tol=0.35))
+    inner = [(ie, *aligned_profile_on_matrix(Tc[:, :ie], ie, mask=m_nz)) for ie in (e - 60, e - 30)]
+    scores = {(q, s): sum(float(100 * np.mean(ape(B[m_nz, ie:ie + HORIZON], gated(P, C, q, s)[m_nz]))) for ie, P, C in inner)
+              for q in Q_GRID for s in S_GRID}
+    q, s = min(scores, key=scores.get)
+    P, C = aligned_profile_on_matrix(Tc, e, mask=m_nz)
+    G = gated(P, C, q, s)
+    if guard[0]:
+        G = recent_range_guard(G, Tc)
+    return G
+
+
+# %%
+# ---- Stable Positive (SARIMAX + Regressors) & Volatile Positive (LightGBM) ---
+CAL_COLS_SARIMAX = ["is_business_day", "is_last_2bday", "is_day8_rule", "is_extra_month"]
+cal_sarimax_tmp = cal_table.copy()
+cal_sarimax_tmp["is_last_2bday"] = (cal_sarimax_tmp["bday_to_end"].fillna(-99) >= -1)
+X_cal_sarimax = cal_sarimax_tmp[CAL_COLS_SARIMAX].to_numpy(dtype=float)
+CAND_ORDERS_SARIMAX = [(0, 1, 0), (0, 1, 1), (1, 1, 1)]
+
+WEIGHT_CAP = 10.0
+GBM_PARAMS = dict(objective="l1", n_estimators=300, learning_rate=0.05, num_leaves=15, min_child_samples=50,
+                  subsample=0.8, subsample_freq=1, colsample_bytree=0.8, random_state=RANDOM_STATE, verbose=-1)
+ZERO_GRID = [0.0, 0.05, 0.1, 0.2, 0.3, 0.5]
+_dom_profile_cache = {}
+
+
+def _clean_exog_sarimax(X_tr, X_fut):
+    if X_tr is None or X_tr.shape[1] == 0:
+        return None, None
+    keep = np.nanstd(X_tr, axis=0) > 1e-8
+    if not keep.any():
+        return None, None
+    Xt, Xf = X_tr[:, keep], X_fut[:, keep]
+    dX = np.diff(Xt, axis=0)
+    col_keep, acc = [], []
+    for ci in range(dX.shape[1]):
+        if np.std(dX[:, ci]) < 1e-8:
+            continue
+        cand = np.column_stack(acc + [dX[:, ci]]) if acc else dX[:, ci:ci + 1]
+        if np.linalg.matrix_rank(cand) == cand.shape[1]:
+            acc.append(dX[:, ci])
+            col_keep.append(ci)
+    return (Xt[:, col_keep], Xf[:, col_keep]) if col_keep else (None, None)
+
+
+def _sarimax_one_sm(acc_id, y_vals, X_tr, X_fut):
+    warnings.filterwarnings("ignore")
+    y_fin = np.asarray(y_vals, dtype="float64")
+    fb = np.repeat(y_fin[-1], HORIZON)
+    if len(y_fin) < 20 or np.nanstd(y_fin) == 0:
+        return acc_id, fb, False
+    Xt, Xf = _clean_exog_sarimax(X_tr, X_fut)
+    max_y, sd_y = float(np.max(np.abs(y_fin))), float(np.std(y_fin))
+    hi_b = max(5.0 * max_y, max_y + 10.0 * sd_y, 1000.0)
+    best_aicc, best_fc = np.inf, None
+    for ord_ in CAND_ORDERS_SARIMAX:
+        try:
+            fit = SARIMAX(y_fin, exog=Xt, order=ord_, enforce_stationarity=False, enforce_invertibility=False).fit(disp=False, maxiter=50)
+            if np.isfinite(fit.aicc) and fit.aicc < best_aicc:
+                fc = np.asarray(fit.forecast(steps=HORIZON, exog=Xf), dtype="float64")
+                if np.all(np.isfinite(fc)) and np.max(np.abs(fc)) <= hi_b:
+                    best_aicc, best_fc = float(fit.aicc), fc
+        except Exception:
+            continue
+    return (acc_id, best_fc, False) if best_fc is not None else (acc_id, fb, True)
+
+
+def sarimax_forecast(e, mask):
+    """Per-account SARIMAX (365-day history + calendar & causal payday regressors) with stability guard."""
+    out = np.repeat(B[:, e - 1:e], HORIZON, 1).astype(float)
+    ids = np.where(mask)[0]
+    if len(ids) == 0:
+        return out, 0
+    aids = cached_anchor_ids(e)
+    hits = 0
+    try:
+        df_parts, x_fut_parts = [], []
+        for acc_i in ids:
+            s0 = max(0, e - FIT_DAYS)
+            yr = pd.Series(B[acc_i, s0:e]).ffill().to_numpy()
+            fin = np.isfinite(yr)
+            if fin.sum() < 20:
+                continue
+            ct = np.arange(s0, e)[fin]
+            d_tr = {"unique_id": int(acc_i), "ds": all_dates[ct], "y": yr[fin]}
+            d_fu = {"unique_id": int(acc_i), "ds": all_dates[e:e + HORIZON]}
+            for ci, cn in enumerate(CAL_COLS_SARIMAX):
+                d_tr[cn], d_fu[cn] = X_cal_sarimax[ct, ci], X_cal_sarimax[e:e + HORIZON, ci]
+            aid = int(aids[acc_i])
+            d_tr["is_payday_win"] = (days_since_mat[aid, ct] <= 1).astype(float) if aid >= 0 else 0.0
+            d_fu["is_payday_win"] = (days_since_mat[aid, e:e + HORIZON] <= 1).astype(float) if aid >= 0 else 0.0
+            df_parts.append(pd.DataFrame(d_tr))
+            x_fut_parts.append(pd.DataFrame(d_fu))
+        if df_parts:
+            sf = StatsForecast(models=[AutoARIMA(season_length=1, alias="sarimax")], freq="D", n_jobs=N_JOBS, fallback_model=Naive())
+            fc = sf.forecast(h=HORIZON, df=pd.concat(df_parts, ignore_index=True), X_df=pd.concat(x_fut_parts, ignore_index=True))
+            fc = fc.reset_index() if "unique_id" not in fc.columns else fc
+            M = fc.pivot(index="unique_id", columns="ds", values="sarimax")
+            for uid, row_fc in M.iterrows():
+                acc_i, arr = int(uid), row_fc.to_numpy(dtype=float)
+                yh = B[acc_i, max(0, e - FIT_DAYS):e]
+                yf = yh[np.isfinite(yh)]
+                hi_b = max(5.0 * float(np.max(np.abs(yf))), float(np.max(np.abs(yf)) + 10.0 * np.std(yf)), 1000.0)
+                if np.all(np.isfinite(arr)) and np.max(np.abs(arr)) <= hi_b:
+                    out[acc_i] = arr
+                else:
+                    hits += 1
+            return out, hits
+    except Exception:
+        pass
+    tasks = []
+    for acc_i in ids:
+        s0 = max(0, e - FIT_DAYS)
+        yr = pd.Series(B[acc_i, s0:e]).ffill().to_numpy()
+        fin = np.isfinite(yr)
+        if not fin.any():
+            continue
+        ct = np.arange(s0, e)[fin]
+        aid = int(aids[acc_i])
+        pt = (days_since_mat[aid, ct] <= 1).astype(float)[:, None] if aid >= 0 else np.zeros((len(ct), 1))
+        pf = (days_since_mat[aid, e:e + HORIZON] <= 1).astype(float)[:, None] if aid >= 0 else np.zeros((HORIZON, 1))
+        tasks.append((int(acc_i), yr[fin], np.hstack([X_cal_sarimax[ct], pt]), np.hstack([X_cal_sarimax[e:e + HORIZON], pf])))
+    for acc_i, fc_arr, hit in Parallel(n_jobs=N_JOBS)(delayed(_sarimax_one_sm)(a, yv, xt, xf) for a, yv, xt, xf in tasks):
+        out[acc_i] = fc_arr
+        hits += int(hit)
+    return out, hits
+
+
+def dom_profile_parts(end, M=365, tol=2):
+    """Calendar-day profile used inside volatile-segment LightGBM features."""
+    key = (end, M, tol)
+    if key not in _dom_profile_cache:
+        hist = np.arange(max(0, end - M), end)
+        hd = dom[hist]
+        T = B[:, :end]
+        P = np.full((N_ACC, HORIZON), np.nan)
+        C = np.full_like(P, np.nan)
+        for h in range(HORIZON):
+            diff = np.minimum(np.abs(hd - dom[end + h]), 31 - np.abs(hd - dom[end + h]))
+            X = T[:, hist[diff <= tol]]
+            med = weighted_median_inv(X)
+            P[:, h] = med
+            C[:, h] = np.nanmean(np.where(np.isnan(X), np.nan, np.sign(X) == np.sign(med)[:, None]), 1)
+        _dom_profile_cache[key] = (np.where(np.isfinite(P), P, T[:, -1:]), C)
+    return _dom_profile_cache[key]
+
+
+def gbm_features(e, ids_mask):
+    T = B[:, :e]
+    typical = np.maximum(np.nanmedian(np.abs(T[:, -90:]), 1), EPS)
+    ref = fill(np.nanmedian(T[:, -30:], 1), T[:, -1])
+    P, C = dom_profile_parts(e)
+    feats = {
+        "last": (T[:, -1] - ref) / typical, "mean30": (np.nanmean(T[:, -30:], 1) - ref) / typical,
+        "med90": (np.nanmedian(T[:, -90:], 1) - ref) / typical, "min30": (np.nanmin(T[:, -30:], 1) - ref) / typical,
+        "max30": (np.nanmax(T[:, -30:], 1) - ref) / typical, "std30": np.nanstd(T[:, -30:], 1) / typical,
+        "pos90": np.nanmean(T[:, -90:] > 0, 1), "ref": ref / typical,
+    }
+    ids = np.where(ids_mask)[0]
+    n_id = len(ids)
+    cmap = {k: np.tile(v[ids], HORIZON).astype(np.float32) for k, v in feats.items()}
+    cmap["horizon"] = np.repeat(np.arange(1, HORIZON + 1, dtype=np.float32), n_id)
+    cmap["dom"] = np.repeat(dom[e:e + HORIZON].astype(np.float32), n_id)
+    cmap["dow"] = np.repeat(dow[e:e + HORIZON].astype(np.float32), n_id)
+    cmap["profile"] = ((P[ids] - ref[ids, None]) / typical[ids, None]).T.ravel().astype(np.float32)
+    cmap["agree"] = C[ids].T.ravel().astype(np.float32)
+    df = pd.DataFrame(cmap)
+    df["acct"] = np.tile(ids, HORIZON)
+    return df, ref, typical
+
+
+def gbm_forecast(e, train_mask, predict_mask, step=15):
+    Xs, ys, ws = [], [], []
+    for j in range(365, e - HORIZON + 1, step):
+        X, ref, typical = gbm_features(j, train_mask)
+        A = B[X["acct"].to_numpy(dtype=int), j + X["horizon"].to_numpy(dtype=int) - 1]
+        ok = np.isfinite(A) & np.isfinite(X["last"])
+        y = (A - ref[X["acct"]]) / typical[X["acct"]]
+        w = np.minimum(typical[X["acct"]] / (np.abs(A) + MAPE_OFFSET), WEIGHT_CAP)
+        Xs.append(X[ok])
+        ys.append(y[ok])
+        ws.append(w[ok])
+    X = pd.concat(Xs, ignore_index=True)
+    y = np.concatenate(ys)
+    w = np.concatenate(ws)
+    feats = [c for c in X.columns if c != "acct"]
+    model = lgb.LGBMRegressor(**GBM_PARAMS)
+    model.fit(X[feats], y, sample_weight=w)
+    Xp, ref, typical = gbm_features(e, predict_mask)
+    pred = model.predict(Xp[feats]) * typical[Xp["acct"]] + ref[Xp["acct"]]
+    out = np.full((N_ACC, HORIZON), np.nan)
+    out[Xp["acct"].to_numpy(dtype=int), Xp["horizon"].to_numpy(dtype=int) - 1] = pred
+    return out
+
+
+def zero_small(F, T, c):
+    typical = np.maximum(np.nanmedian(np.abs(T[:, -90:]), 1), EPS)
+    return np.where(np.abs(F) < c * typical[:, None], 0.0, F)
+
+
+def volatile_forecast(e, m):
+    if not np.any(m):
+        return np.repeat(B[:, e - 1:e], HORIZON, 1).astype(float), np.nan
+    F_in = gbm_forecast(e - HORIZON, m, m)
+    A_in = B[:, e - HORIZON:e]
+    scored = {c: evaluate(A_in[m], zero_small(F_in, B[:, :e - HORIZON], c)[m]) for c in ZERO_GRID}
+    allowed = [c for c in ZERO_GRID if scored[c]["median per-account MAPE"] <= 1.10 * scored[0.0]["median per-account MAPE"]]
+    c_best = min(allowed, key=lambda c: scored[c]["MAPE (official)"])
+    return zero_small(gbm_forecast(e, m, m), B[:, :e], c_best), c_best
+
+
+# %%
+# ---- Structural Break Detector (PELT l1): Drained-and-Stopped Override -------
+MIN_SIZE = 30
+JUMP = 5
+PEN_CHOSEN = 5.0
+NOISE_WINDOW = 365
+LARGE_UNITS = 3.0
+PEAK_MAX_DAYS = 90
+PEAK_RETURN = 0.25
+TREND_MIN_STEPS = 3
+TREND_MAX_GAP = 120
+RECENT_DAYS = 7
+RECENT_BLIND = MIN_SIZE
+RECENT_REF_DAYS = 90
+SPEED_WINDOW = 30
+ACTIVITY_DAYS = 90
+ACTIVITY_AFTER_DAYS = 365
+RETURN_SHARE = 0.25
+RETURN_DAYS = 180
+LEFT_MAX = 0.10
+STOP_RATIO = 0.5
+
+
+def _robust_scale(r):
+    return max(1.4826 * np.median(np.abs(r - np.median(r))), 1.0)
+
+
+def _rolling_level(x, window):
+    return x.rolling(window, center=True, min_periods=min(window, len(x)) // 3).median()
+
+
+def _normal_movement(x):
+    daily = _robust_scale((x - _rolling_level(x, NOISE_WINDOW)).to_numpy())
+    monthly = 1.4826 * np.median(np.abs(x.resample("MS").median().diff().dropna()))
+    return max(daily, monthly)
+
+
+def _account_drained_check(acc_id, cut_date):
+    warnings.filterwarnings("ignore")
+    x = bal.loc[acc_id, :cut_date].dropna()
+    if len(x) < 3 * MIN_SIZE:
+        return None
+    noise = _normal_movement(x)
+    z = (x.to_numpy() / noise).reshape(-1, 1)
+    algo = rpt.Pelt(model="l1", min_size=MIN_SIZE, jump=JUMP).fit(z)
+    cps = [x.index[b] for b in algo.predict(pen=PEN_CHOSEN * np.log(len(z)))[:-1]]
+    g = pd.DataFrame([{
+        "change_point": d,
+        "median_before": float(x.loc[:d - pd.Timedelta(days=1)].tail(MIN_SIZE).median()),
+        "median_after": float(x.loc[d:].head(MIN_SIZE).median()),
+    } for d in cps])
+    if len(g):
+        g["change_eur"] = g.median_after - g.median_before
+        g["direction"] = np.where(g.change_eur > 0, "up", "down")
+        g["normal_movement"] = noise
+        g["units"] = g.change_eur.abs() / noise
+        g = g.sort_values("change_point").reset_index(drop=True)
+
+    used = np.zeros(len(g), dtype=bool)
+    evs = []
+
+    def add_ev(kind, i, j, size):
+        first, end_r = g.loc[i], g.loc[j]
+        evs.append({"type": kind, "start": first.change_point, "end": end_r.change_point,
+                    "direction": "up" if size > 0 else "down", "size_eur": size,
+                    "units": abs(size) / noise, "level_before": first.median_before, "level_after": end_r.median_after})
+
+    for i in range(len(g) - 1):
+        a, b = g.loc[i], g.loc[i + 1]
+        if used[i] or a.units < LARGE_UNITS or a.direction == b.direction:
+            continue
+        if (b.change_point - a.change_point).days > PEAK_MAX_DAYS:
+            continue
+        if abs(b.median_after - a.median_before) <= PEAK_RETURN * abs(a.change_eur):
+            used[i] = used[i + 1] = True
+            add_ev("peak", i, i + 1, a.change_eur)
+
+    i = 0
+    while i < len(g):
+        if used[i] or g.loc[i, "units"] >= LARGE_UNITS:
+            i += 1
+            continue
+        j = i
+        while (j + 1 < len(g) and not used[j + 1] and g.loc[j + 1, "units"] < LARGE_UNITS
+               and g.loc[j + 1, "direction"] == g.loc[i, "direction"]
+               and (g.loc[j + 1, "change_point"] - g.loc[j, "change_point"]).days <= TREND_MAX_GAP):
+            j += 1
+        if j - i + 1 >= TREND_MIN_STEPS:
+            used[i:j + 1] = True
+            add_ev("trend", i, j, g.loc[i:j, "change_eur"].sum())
+            i = j + 1
+        else:
+            i += 1
+
+    for i in range(len(g)):
+        if not used[i]:
+            add_ev("level change" if g.loc[i, "units"] >= LARGE_UNITS else "minor change", i, i, g.loc[i, "change_eur"])
+
+    last_cp = g.change_point.max() if len(g) else x.index[0]
+    ref_start = max(last_cp, cut_date - pd.Timedelta(days=RECENT_REF_DAYS), x.index[0])
+    ref = x.loc[ref_start:cut_date - pd.Timedelta(days=RECENT_BLIND)]
+    if len(ref) >= 14:
+        recent = float(x.tail(RECENT_DAYS).median())
+        size = recent - float(ref.median())
+        if abs(size) / noise >= LARGE_UNITS:
+            evs.append({"type": "recent change", "start": x.index[-RECENT_BLIND], "end": cut_date,
+                        "direction": "up" if size > 0 else "down", "size_eur": size,
+                        "units": abs(size) / noise, "level_before": float(ref.median()), "level_after": recent})
+
+    evs = [ev for ev in evs if ev["type"] != "minor change"]
+    if not evs:
+        return None
+    m_vec = x.diff().abs() > 0.01
+    for ev in evs:
+        start, end_t = pd.Timestamp(ev["start"]), pd.Timestamp(ev["end"])
+        ev["share_left"] = ev["level_after"] / ev["level_before"] if ev["level_before"] >= 1.0 else np.nan
+        ev["active_before"] = float(m_vec.loc[start - pd.Timedelta(days=ACTIVITY_DAYS):start - pd.Timedelta(days=1)].mean())
+        after_d = m_vec.tail(RECENT_DAYS) if ev["type"] == "recent change" else m_vec.loc[end_t + pd.Timedelta(days=1):end_t + pd.Timedelta(days=ACTIVITY_AFTER_DAYS)]
+        ev["active_after"] = float(after_d.mean()) if len(after_d) else np.nan
+        if ev["type"] == "peak":
+            ev["returned"] = True
+        else:
+            done = end_t + pd.Timedelta(days=SPEED_WINDOW)
+            later = x.loc[done:done + pd.Timedelta(days=RETURN_DAYS)]
+            ev["returned"] = bool(len(later[(later - ev["level_before"]).abs() <= RETURN_SHARE * abs(ev["size_eur"])]))
+
+    d = pd.DataFrame(evs)
+    held_money = d.level_before >= LARGE_UNITS * noise
+    drained = (d.direction == "down") & ((d.share_left <= LEFT_MAX) | (d.level_after < 0)) & held_money
+    stopped = d.active_after < STOP_RATIO * d.active_before
+    kind = pd.Series("moved up", index=d.index)
+    kind[d.direction == "down"] = "partial drop"
+    kind[drained & ~stopped] = "drained, still active"
+    kind[drained & stopped] = "drained and stopped"
+    kind[d.type == "trend"] = np.where(d.direction[d.type == "trend"] == "up", "trend up", "trend down")
+    kind[(d.type == "peak") | ((d.type != "trend") & d.returned)] = "came back"
+
+    singles = d[d.type.isin(["level change", "recent change", "peak"])].sort_values("start")
+    rise = None
+    for idx_s, r in singles.iterrows():
+        if r.direction == "up":
+            rise = (idx_s, r)
+        elif rise is not None and r.type != "peak":
+            j_idx, up = rise
+            if abs(r.level_after - up.level_before) <= RETURN_SHARE * abs(up.size_eur):
+                kind[idx_s] = "parked and left"
+                if up.type != "peak":
+                    kind[j_idx] = "parked and left"
+
+    ds_rows = d[kind == "drained and stopped"]
+    if not len(ds_rows):
+        return None
+    last_ds = ds_rows.sort_values("start").iloc[-1]
+    return {
+        "ACCOUNT_ID": int(acc_id), "cut_date": str(cut_date.date()),
+        "event_start": str(pd.Timestamp(last_ds["start"]).date()),
+        "provisional": bool(last_ds["type"] == "recent change"),
+        "level_before_eur": round(float(last_ds["level_before"]), 2),
+        "level_after_eur": round(float(last_ds["level_after"]), 2),
+        "last_balance_eur": round(float(x.iloc[-1]), 2),
+    }
+
+
+def detect_drained_stopped(e):
+    cut_date = dates[e - 1]
+    hits = Parallel(n_jobs=N_JOBS)(delayed(_account_drained_check)(a, cut_date) for a in bal.index)
+    records = [r for r in hits if r is not None]
+    flagged_ids = {r["ACCOUNT_ID"] for r in records}
+    mask = np.array([int(a) in flagged_ids for a in bal.index], dtype=bool)
+    return mask, pd.DataFrame(records)
+
+
+def run_locked_pipeline(e):
+    """Run the full segmented forecasting pipeline strictly on history B[:, :e]."""
+    T = B[:, :e]
+    seg = segments_cv(T, CV_THRESHOLD)
+    drained, drained_df = detect_drained_stopped(e)
+
+    nz = seg == "near-zero / overdraft"
+    st = seg == "stable positive"
+    vo = seg == "volatile positive"
+
+    F = np.repeat(T[:, -1:], HORIZON, 1).astype(float)      # dormant segment: last observed balance
+    if nz.any():
+        F[nz] = near_forecast_clean(e, nz, ADOPTED_GUARDS)[nz]
+    if st.any():
+        st_fc, ghits = sarimax_forecast(e, st)
+        F[st] = st_fc[st]
+    else:
+        ghits = 0
+    if vo.any():
+        vo_fc, c_best = volatile_forecast(e, vo)
+        F[vo] = vo_fc[vo]
+    else:
+        c_best = np.nan
+    if drained.any():
+        F[drained] = T[drained, -1:]
+
+    return F, seg, drained, {"sarimax_guard_hits": ghits, "gbm_zero_c": c_best, "drained_df": drained_df}
+
+
+# %% [markdown]
+# ## 5. Historical Validation, Metric Trade-Offs, and Non-Parametric Prediction Intervals
+#
+# ### 5.1 Rolling-Origin Performance vs. Naive Baseline
+#
+# **Method.** We execute the locked segmented pipeline strictly out-of-sample across all four tuning cuts and once on the
+# untouched December 2022 reserved fold (`2022-12-02` to `2022-12-31`), comparing every metric directly against the naive
+# last-balance benchmark.
+#
+# **Purpose & Metric Trade-Off.** Under asymmetric percentage error (`|A - F| / (|A| + €1)`), predicting `€0` caps the
+# single-day penalty below `100%` whenever a client might fall close to zero, whereas missing zero on the upside produces
+# unbounded MAPE spikes. Consequently, the MAPE-optimal near-zero model outputs `€0` on `80.7%–83.7%` of days
+# (`86.2%–93.5%` when `|A| < €10`), limiting point-forecast overdraft-episode recall to `17.9%–20.0%` (`94.7%–99.3%`
+# precision), whereas naive achieves `36.5%–44.4%` overdraft recall and lower euro error in that segment (`€495–€637` vs
+# `€833–€841` MAE). If commercial deployment later weights euro error instead of MAPE, a ready variant training the
+# global LightGBM across all positive accounts at `CV = 0.3` cuts overall tuning MAE to `€2,626.0` (`MASE 1.04`,
+# `69.38%` median MAPE, `559.35%` official MAPE).
+#
+# ### 5.2 Empirical Non-Parametric Prediction Intervals & Overdraft Risk Calibration
+#
+# **Method.** Residual diagnostics across all 138 `stable positive` accounts showed that while ARIMA/SARIMAX captures linear
+# autocorrelation (`92.75%` pass Ljung–Box at lag 7; `81.88%` at lag 14), **0.0% pass Jarque–Bera normality** (median
+# skewness `3.74`, median excess kurtosis `99.3`). Parametric Gaussian `±1.96 σ` bands are therefore misspecified. Instead,
+# we calibrate **non-parametric, scale-normalised empirical prediction intervals**: at cut `e`, each account's trailing
+# scale is `scale_i = max(median(|B_{i, e-90:e}|), €10)`, and historical normalised errors `(A_{i,h} - F_{i,h}) / scale_i`
+# from the four tuning folds are pooled by segment and horizon band (`1–7`, `8–15`, `16–30` days). Taking empirical
+# quantiles (`[q10, q90]` for 80% coverage, `[q025, q975]` for 95% coverage) yields asymmetric bands and empirical
+# daily overdraft probabilities `P(B_{i,h} < 0)` evaluated out-of-sample on the untouched reserved fold.
+
+# %%
+t0_val = time.perf_counter()
+val_fc, val_seg, val_dr, val_diag = {}, {}, {}, {}
+for o in origins:
+    e = cut[o]
+    val_fc[o], val_seg[o], val_dr[o], val_diag[o] = run_locked_pipeline(e)
+    print(f"Cut {o.date()} -> {fold_name(o)}: drained={int(val_dr[o].sum())}, "
+          f"sarimax_guard_hits={val_diag[o]['sarimax_guard_hits']}, zero_c={val_diag[o]['gbm_zero_c']}")
+
+actual = {o: B[:, cut[o]:cut[o] + HORIZON] for o in origins}
+naive = {o: np.repeat(B[:, cut[o] - 1:cut[o]], HORIZON, 1) for o in origins}
+
+val_rows, nv_rows = [], []
+for o in origins:
+    ev_all = evaluate(actual[o], val_fc[o], naive[o])
+    ev_wo = metrics_without_top(actual[o], val_fc[o], naive[o])
+    nv_all = evaluate(actual[o], naive[o], naive[o])
+    nv_wo = metrics_without_top(actual[o], naive[o], naive[o])
+    grp_lbl = "Tuning fold" if o in TUNING else "Reserved fold"
+    val_rows.append({"window": grp_lbl, "fold_start": fold_name(o), "version": "all accounts", "accounts": N_ACC, **ev_all})
+    val_rows.append({"window": grp_lbl, "fold_start": fold_name(o), "version": "without largest contributor", "accounts": N_ACC - 1, **ev_wo})
+    nv_rows.append({"window": grp_lbl, "model": "Naive (last balance)", "version": "all accounts", **nv_all})
+    nv_rows.append({"window": grp_lbl, "model": "Naive (last balance)", "version": "without largest contributor", **nv_wo})
+
+val_df = pd.DataFrame(val_rows)
+val_summary = pd.concat([
+    val_df[val_df.window == "Tuning fold"].groupby(["window", "version"], sort=False)[METRICS].mean().reset_index(),
+    val_df[val_df.window == "Reserved fold"][["window", "version", *METRICS]],
+], ignore_index=True)
+
+nv_df = pd.DataFrame(nv_rows)
+nv_summary = pd.concat([
+    nv_df[nv_df.window == "Tuning fold"].groupby(["window", "model", "version"], sort=False)[METRICS].mean().reset_index(),
+    nv_df[nv_df.window == "Reserved fold"][["window", "model", "version", *METRICS]],
+], ignore_index=True)
+pipe_cmp = val_summary.copy()
+pipe_cmp.insert(1, "model", "Final segmented pipeline")
+benchmark_cmp = pd.concat([nv_summary, pipe_cmp], ignore_index=True).sort_values(["window", "version", "model"], ascending=[False, True, False])
+
+print(f"\nHistorical validation completed in {time.perf_counter() - t0_val:.1f}s — Benchmark vs Final Pipeline:")
+display(benchmark_cmp.set_index(["window", "version", "model"]).round(2))
+
+# Segment breakdown across historical cuts (tracks dormant incidence for large-dataset verification)
+seg_audit_rows = []
+for o in origins:
+    dm = val_seg[o] == "dormant"
+    row = {"cut": str(o.date()), "fold_start": fold_name(o), "dormant_accounts": int(dm.sum()),
+           "near_zero": int((val_seg[o] == "near-zero / overdraft").sum()),
+           "stable_positive": int((val_seg[o] == "stable positive").sum()),
+           "volatile_positive": int((val_seg[o] == "volatile positive").sum()),
+           "drained_override": int(val_dr[o].sum())}
+    if dm.any():
+        ev_d = evaluate(actual[o][dm], val_fc[o][dm], naive[o][dm])
+        row["dormant_MAPE_official"] = round(ev_d["MAPE (official)"], 2)
+        row["dormant_MAE_EUR"] = round(ev_d["MAE (EUR)"], 2)
+    else:
+        row["dormant_MAPE_official"] = np.nan
+        row["dormant_MAE_EUR"] = np.nan
+    seg_audit_rows.append(row)
+seg_audit_df = pd.DataFrame(seg_audit_rows)
+display(seg_audit_df)
+
+save_result(val_summary, "04_validation_summary", "Final pipeline verification: 4-fold tuning mean and untouched reserved fold", index=False)
+save_result(seg_audit_df, "04_segment_audit", "Segment counts and dormant-cohort metrics across historical cuts", index=False)
+
+# %%
+# ---- Non-Parametric Empirical Prediction Interval Calibration & Reserved Check
+HORIZON_BANDS = [(0, 7, "days 1-7"), (7, 15, "days 8-15"), (15, 30, "days 16-30")]
+SCALE_FLOOR_EUR = 10.0
+MIN_POOL_RESID = 30
+CDF_KNOTS = np.linspace(0.005, 0.995, 199)
+
+
+def account_scale_at(e):
+    return np.maximum(np.nanmedian(np.abs(B[:, max(0, e - 90):e]), axis=1), SCALE_FLOOR_EUR)
+
+
+def _h_band(h):
+    for h0, h1, lbl in HORIZON_BANDS:
+        if h0 <= h < h1:
+            return lbl
+    return HORIZON_BANDS[-1][2]
+
+
+def fit_empirical_calibrator(fold_list):
+    """Fit empirical scale-normalised residual quantiles and CDF knots per (segment, horizon_band)."""
+    pools = {}
+    seg_pools = {}
+    all_pools = {lbl: [] for _, _, lbl in HORIZON_BANDS}
+    for o in fold_list:
+        sc = account_scale_at(cut[o])
+        seg = val_seg[o]
+        A_f, F_f = actual[o], val_fc[o]
+        for s_lbl in np.unique(seg):
+            m = seg == s_lbl
+            seg_pools.setdefault(s_lbl, [])
+            for h0, h1, h_lbl in HORIZON_BANDS:
+                res = ((A_f[m, h0:h1] - F_f[m, h0:h1]) / sc[m, None]).ravel()
+                res = res[np.isfinite(res)]
+                if len(res):
+                    pools.setdefault((s_lbl, h_lbl), []).append(res)
+                    seg_pools[s_lbl].append(res)
+                    all_pools[h_lbl].append(res)
+
+    table = {}
+    for s_lbl in ("dormant", "near-zero / overdraft", "stable positive", "volatile positive"):
+        seg_fb = np.concatenate(seg_pools[s_lbl]) if s_lbl in seg_pools and len(seg_pools[s_lbl]) else None
+        for _, _, h_lbl in HORIZON_BANDS:
+            raw_list = pools.get((s_lbl, h_lbl), [])
+            arr = np.concatenate(raw_list) if len(raw_list) else None
+            if arr is None or len(arr) < MIN_POOL_RESID:
+                if seg_fb is not None and len(seg_fb) >= MIN_POOL_RESID:
+                    arr = seg_fb
+                elif "stable positive" in seg_pools and len(seg_pools["stable positive"]) and s_lbl == "dormant":
+                    arr = np.concatenate(pools.get(("stable positive", h_lbl), seg_pools["stable positive"]))
+                else:
+                    arr = np.concatenate(all_pools[h_lbl])
+            q025, q10, q50, q90, q975 = np.quantile(arr, [0.025, 0.10, 0.50, 0.90, 0.975])
+            knots = np.quantile(arr, CDF_KNOTS)
+            table[(s_lbl, h_lbl)] = {
+                "n": int(len(arr)), "q025": float(q025), "q10": float(q10),
+                "q50": float(q50), "q90": float(q90), "q975": float(q975), "knots": knots,
+            }
+    return table
+
+
+def apply_empirical_intervals(F, seg, e, calibrator):
+    """Apply empirical 80%/95% prediction bands and compute daily overdraft probabilities P(B_{i,h} < 0)."""
+    sc = account_scale_at(e)
+    lo80, hi80 = np.empty_like(F), np.empty_like(F)
+    lo95, hi95 = np.empty_like(F), np.empty_like(F)
+    p_od = np.empty_like(F)
+    for h in range(HORIZON):
+        h_lbl = _h_band(h)
+        for s_lbl in np.unique(seg):
+            m = seg == s_lbl
+            cal = calibrator[(s_lbl, h_lbl)]
+            lo80[m, h] = F[m, h] + cal["q10"] * sc[m]
+            hi80[m, h] = F[m, h] + cal["q90"] * sc[m]
+            lo95[m, h] = F[m, h] + cal["q025"] * sc[m]
+            hi95[m, h] = F[m, h] + cal["q975"] * sc[m]
+            p_od[m, h] = np.mean((F[m, h][:, None] + sc[m][:, None] * cal["knots"][None, :]) < 0.0, axis=1)
+    return lo80, hi80, lo95, hi95, p_od
+
+
+cal_emp_tuning = fit_empirical_calibrator(TUNING)
+lo80_res, hi80_res, lo95_res, hi95_res, pod_res = apply_empirical_intervals(val_fc[RESERVED], val_seg[RESERVED], cut[RESERVED], cal_emp_tuning)
+
+cov_rows = []
+A_res = actual[RESERVED]
+seg_res = val_seg[RESERVED]
+for scope_lbl, m_sc in [("All accounts", np.ones(N_ACC, dtype=bool))] + [(s, seg_res == s) for s in ("near-zero / overdraft", "stable positive", "volatile positive", "dormant") if (seg_res == s).any()]:
+    a_s = A_res[m_sc]
+    cov80 = 100.0 * float(np.nanmean((a_s >= lo80_res[m_sc]) & (a_s <= hi80_res[m_sc])))
+    cov95 = 100.0 * float(np.nanmean((a_s >= lo95_res[m_sc]) & (a_s <= hi95_res[m_sc])))
+    w80_med = float(np.nanmedian(hi80_res[m_sc] - lo80_res[m_sc]))
+    w95_med = float(np.nanmedian(hi95_res[m_sc] - lo95_res[m_sc]))
+    cov_rows.append({
+        "scope": scope_lbl, "accounts": int(m_sc.sum()),
+        "coverage_80_pct": round(cov80, 2), "coverage_95_pct": round(cov95, 2),
+        "median_width_80_EUR": round(w80_med, 2), "median_width_95_EUR": round(w95_med, 2),
+    })
+cov_df = pd.DataFrame(cov_rows)
+print("\nReserved-fold (2022-12-02) empirical interval coverage (calibrated strictly on the 4 tuning folds):")
+display(cov_df)
+
+# Overdraft-episode alert evaluation inside near-zero / overdraft accounts on the reserved fold
+nz_m_res = seg_res == "near-zero / overdraft"
+act_od_nz = np.nanmin(A_res[nz_m_res], axis=1) < 0
+p_od_max_nz = np.max(pod_res[nz_m_res], axis=1)
+od_eval_rows = []
+for strat_lbl, pred_flag in [
+    ("Point forecast < 0 EUR (final pipeline)", np.nanmin(val_fc[RESERVED][nz_m_res], axis=1) < 0),
+    ("Naive last balance < 0 EUR", np.nanmin(naive[RESERVED][nz_m_res], axis=1) < 0),
+    ("Empirical P(overdraft 30d) >= 0.25", p_od_max_nz >= 0.25),
+    ("Empirical P(overdraft 30d) >= 0.50", p_od_max_nz >= 0.50),
+    ("Empirical lower 80% bound < 0 EUR", np.nanmin(lo80_res[nz_m_res], axis=1) < 0),
+]:
+    tp = int(np.sum(act_od_nz & pred_flag))
+    fp = int(np.sum((~act_od_nz) & pred_flag))
+    fn = int(np.sum(act_od_nz & (~pred_flag)))
+    od_eval_rows.append({
+        "strategy": strat_lbl,
+        "flagged_accounts": int(pred_flag.sum()),
+        "overdraft_precision_pct": round(100.0 * tp / max(tp + fp, 1), 1),
+        "overdraft_recall_pct": round(100.0 * tp / max(tp + fn, 1), 1),
+        "overdraft_accuracy_pct": round(100.0 * float(np.mean(act_od_nz == pred_flag)), 1),
+    })
+od_eval_df = pd.DataFrame(od_eval_rows)
+print("Near-zero overdraft-episode detection on the reserved fold:")
+display(od_eval_df)
+
+save_result(cov_df, "04_empirical_interval_coverage", "Empirical 80%/95% prediction-interval coverage on the untouched reserved fold", index=False)
+save_result(od_eval_df, "04_overdraft_risk_evaluation", "Overdraft alert recall and precision on near-zero accounts (reserved fold)", index=False)
+
+# Coverage diagnostic plot
+fig, axes = plt.subplots(1, 2, figsize=(14.5, 4.4))
+h_steps = np.arange(1, HORIZON + 1)
+cov80_h = [100.0 * float(np.nanmean((A_res[:, h] >= lo80_res[:, h]) & (A_res[:, h] <= hi80_res[:, h]))) for h in range(HORIZON)]
+cov95_h = [100.0 * float(np.nanmean((A_res[:, h] >= lo95_res[:, h]) & (A_res[:, h] <= hi95_res[:, h]))) for h in range(HORIZON)]
+axes[0].plot(h_steps, cov80_h, marker="o", ms=3.5, color="#1f77b4", label="Empirical 80%")
+axes[0].plot(h_steps, cov95_h, marker="s", ms=3.5, color="#2ca02c", label="Empirical 95%")
+axes[0].axhline(80.0, color="#1f77b4", ls="--", lw=1.0, alpha=0.7)
+axes[0].axhline(95.0, color="#2ca02c", ls="--", lw=1.0, alpha=0.7)
+axes[0].set(title="Reserved-fold coverage by forecast horizon", xlabel="horizon (days)", ylabel="coverage (%)", ylim=(40, 102))
+axes[0].legend(frameon=False)
+axes[0].grid(alpha=0.25)
+
+x_c = np.arange(len(cov_df))
+axes[1].bar(x_c - 0.18, cov_df["coverage_80_pct"], width=0.36, color="#1f77b4", label="80% empirical")
+axes[1].bar(x_c + 0.18, cov_df["coverage_95_pct"], width=0.36, color="#2ca02c", label="95% empirical")
+axes[1].axhline(80.0, color="#1f77b4", ls="--", lw=1.0, alpha=0.7)
+axes[1].axhline(95.0, color="#2ca02c", ls="--", lw=1.0, alpha=0.7)
+axes[1].set_xticks(x_c)
+axes[1].set_xticklabels(cov_df["scope"], rotation=14, ha="right")
+axes[1].set(title="Reserved-fold coverage by segment", ylabel="coverage (%)", ylim=(40, 102))
+axes[1].legend(frameon=False)
+axes[1].grid(axis="y", alpha=0.25)
+plt.tight_layout()
+save_figure(fig, "04_empirical_interval_coverage")
+plt.show()
+
+# Sample reserved-fold fan charts across all four model regimes
+res_dates = dates[cut[RESERVED]:cut[RESERVED] + HORIZON]
+hist_res_dates = dates[cut[RESERVED] - 45:cut[RESERVED]]
+res_sample = []
+for cond, tag in [
+    (seg_res == "stable positive", "Stable positive (SARIMAX)"),
+    (seg_res == "volatile positive", "Volatile positive (LightGBM)"),
+    (seg_res == "near-zero / overdraft", "Near-zero / overdraft (spike-cleaned aligned profile)"),
+    (val_dr[RESERVED], "Drained & stopped (last-balance override)"),
+]:
+    hits = np.flatnonzero(cond)
+    if len(hits):
+        res_sample.append((int(hits[0]), tag))
+
+if res_sample:
+    fig, axes = plt.subplots(2, 2, figsize=(15, 7.2))
+    for ax, (idx_a, tag) in zip(axes.ravel(), res_sample):
+        ax.plot(hist_res_dates, B[idx_a, cut[RESERVED] - 45:cut[RESERVED]], color="#555555", lw=1.2, label="History")
+        ax.plot(res_dates, A_res[idx_a], color="#111111", lw=1.5, label="Actual Dec 2022")
+        ax.plot(res_dates, val_fc[RESERVED][idx_a], color="#1f77b4", lw=1.6, label="Forecast")
+        ax.fill_between(res_dates, lo95_res[idx_a], hi95_res[idx_a], color="#1f77b4", alpha=0.12, label="95% empirical band")
+        ax.fill_between(res_dates, lo80_res[idx_a], hi80_res[idx_a], color="#1f77b4", alpha=0.25, label="80% empirical band")
+        ax.axvline(RESERVED, color="grey", ls="--", lw=0.9)
+        ax.axhline(0.0, color="#c44e52", ls=":", lw=0.8)
+        ax.set_title(f"Account {bal.index[idx_a]} · {tag}", fontsize=9.5)
+        ax.tick_params(axis="x", rotation=25)
+        ax.grid(alpha=0.25)
+    axes[0, 0].legend(frameon=False, fontsize=8, loc="best")
+    plt.tight_layout()
+    save_figure(fig, "04_reserved_fold_fan_charts")
+    plt.show()
+
+# %% [markdown]
+# **Validation Conclusion.** Out-of-sample on the untouched December 2022 reserved fold, the final segmented pipeline drops
+# official MAPE from `237.89%` (naive) to `77.22%` (`69.50%` excluding the single top contributor) while maintaining
+# `54.75%` `MAPE (|A| >= €100)` (`72.23%` naive). Non-parametric empirical prediction intervals calibrated solely on the
+# tuning folds achieve `75.85%` (80%) and `94.39%` (95%) out-of-sample coverage, while flagging accounts with
+# `P(overdraft 30d) >= 0.25` raises near-zero overdraft recall from `20.0%` to `100.0%` (`46.6%` precision).
+
+# %% [markdown]
+# ## 6. Final Production Run — January 2023 Forecasts (`2023-01-01` to `2023-01-30`)
+#
+# **Method.** With validation closed, we re-estimate the complete segmented pipeline on all observed history through
+# `2022-12-31` (`FINAL_CUT`) to predict the 30 daily balances from `2023-01-01` to `2023-01-30`. For production
+# prediction intervals, we pool normalised empirical errors across all five completed historical folds so December
+# subsidy volatility is represented alongside the rest of the year, then verify shape, finiteness, date boundaries,
+# and drained-account overrides via strict assertions.
+
+# %%
+t0_prod = time.perf_counter()
+F_jan23, seg_jan23, drained_jan23, diag_jan23 = run_locked_pipeline(FINAL_CUT)
+
+# Calibrate final production empirical intervals across all five completed historical folds
+cal_emp_full = fit_empirical_calibrator(origins)
+lo80_jan23, hi80_jan23, lo95_jan23, hi95_jan23, pod_jan23 = apply_empirical_intervals(F_jan23, seg_jan23, FINAL_CUT, cal_emp_full)
+
+# Integrity assertions on production matrices
+assert F_jan23.shape == (N_ACC, HORIZON), f"Unexpected forecast shape: {F_jan23.shape}"
+assert np.all(np.isfinite(F_jan23)), "Non-finite point forecasts found"
+assert np.all(np.isfinite(lo80_jan23)) and np.all(np.isfinite(hi80_jan23)), "Non-finite 80% intervals found"
+assert np.all(np.isfinite(lo95_jan23)) and np.all(np.isfinite(hi95_jan23)), "Non-finite 95% intervals found"
+assert len(forecast_dates) == HORIZON and str(forecast_dates[0].date()) == "2023-01-01" and str(forecast_dates[-1].date()) == "2023-01-30"
+if drained_jan23.any():
+    assert np.allclose(F_jan23[drained_jan23], B[drained_jan23, -1:]), "Drained override mismatch"
+
+p_df_final = detect_paydays(last_day)
+p_od_30d = np.max(pod_jan23, axis=1)
+od_tier = np.select([p_od_30d >= 0.50, p_od_30d >= 0.25], ["high (>=50%)", "moderate (25-50%)"], default="low (<25%)")
+
+print(f"January 2023 production forecasts completed in {time.perf_counter() - t0_prod:.1f}s")
+print("Segment breakdown at 2022-12-31:")
+print(pd.Series(seg_jan23).value_counts().to_string())
+print(f"Drained & stopped overrides: {int(drained_jan23.sum())} | Payday accounts detected: {int(p_df_final['has_payday'].sum())}")
+print(f"Total portfolio balance on 2022-12-31: EUR {np.nansum(B[:, -1]):,.2f} -> Mean Jan 2023 forecast total: EUR {F_jan23.sum(axis=0).mean():,.2f}")
+print("Overdraft risk tiers for January 2023:")
+print(pd.Series(od_tier).value_counts().to_string())
+
+# Visualise 4 representative client accounts (capped sample for 10,000-account scalability)
+sample_pick = []
+for cond, lbl in [
+    ((seg_jan23 == "stable positive") & (p_df_final["anchor_label"].to_numpy() == "dom_next:8"), "Stable pension (day-8 rule -> Jan 9)"),
+    (seg_jan23 == "volatile positive", "Volatile positive (LightGBM)"),
+    (seg_jan23 == "near-zero / overdraft", "Near-zero / overdraft (spike-cleaned aligned profile)"),
+    (drained_jan23, "Drained & stopped (last-balance override)"),
+]:
+    hits = np.flatnonzero(cond)
+    if len(hits):
+        sample_pick.append((int(hits[0]), lbl))
+    if len(sample_pick) == 4:
+        break
+
+if sample_pick:
+    fig, axes = plt.subplots(2, 2, figsize=(15, 7.5))
+    hist_dates = dates[-60:]
+    for ax, (idx_a, tag) in zip(axes.ravel(), sample_pick):
+        acc_id = bal.index[idx_a]
+        ax.plot(hist_dates, B[idx_a, -60:], color="#222222", lw=1.4, label="Observed (last 60d)")
+        ax.plot(forecast_dates, F_jan23[idx_a], color="#1f77b4", lw=1.8, label="Jan 2023 point forecast")
+        ax.fill_between(forecast_dates, lo95_jan23[idx_a], hi95_jan23[idx_a], color="#1f77b4", alpha=0.12, label="95% empirical band")
+        ax.fill_between(forecast_dates, lo80_jan23[idx_a], hi80_jan23[idx_a], color="#1f77b4", alpha=0.25, label="80% empirical band")
+        ax.axvline(last_day, color="grey", ls="--", lw=1.0)
+        ax.axhline(0.0, color="#c44e52", ls=":", lw=0.9)
+        ax.set_title(f"Account {acc_id} · {tag}\n30d P(overdraft) = {100 * p_od_30d[idx_a]:.1f}%", fontsize=9.5)
+        ax.tick_params(axis="x", rotation=25)
+        ax.grid(alpha=0.25)
+    axes[0, 0].legend(frameon=False, fontsize=8, loc="best")
+    plt.tight_layout()
+    save_figure(fig, "04_jan2023_forecast_examples")
+    plt.show()
+
+# %% [markdown]
+# ## 7. Submission Exports (`data/final/`)
+#
+# All final deliverables — 30-day point forecasts, 80% and 95% asymmetric prediction intervals, per-account overdraft risk
+# summaries, drained-account overrides, and historical validation tables — are exported to CSV under `data/final/` and
+# indexed in `00_index.csv`.
+
+# %%
+fc_cols = [str(d.date()) for d in forecast_dates]
+
+
+def _wide_export(mat):
+    return pd.DataFrame(np.round(mat, 2), index=bal.index, columns=fc_cols)
+
+
+point_df = _wide_export(F_jan23)
+lo80_df = _wide_export(lo80_jan23)
+hi80_df = _wide_export(hi80_jan23)
+lo95_df = _wide_export(lo95_jan23)
+hi95_df = _wide_export(hi95_jan23)
+
+risk_summary = pd.DataFrame({
+    "segment": seg_jan23,
+    "drained_and_stopped": drained_jan23,
+    "has_payday": p_df_final["has_payday"].to_numpy(),
+    "payday_anchor": p_df_final["anchor_label"].to_numpy(),
+    "last_balance_2022_12_31": np.round(B[:, -1], 2),
+    "jan23_mean_fc": np.round(F_jan23.mean(axis=1), 2),
+    "jan23_min_fc": np.round(F_jan23.min(axis=1), 2),
+    "jan23_max_fc": np.round(F_jan23.max(axis=1), 2),
+    "jan23_min_lo80": np.round(lo80_jan23.min(axis=1), 2),
+    "jan23_min_lo95": np.round(lo95_jan23.min(axis=1), 2),
+    "p_overdraft_30d": np.round(p_od_30d, 3),
+    "overdraft_risk_tier": od_tier,
+}, index=bal.index)
+
+save_result(point_df, "04_jan2023_point_forecasts", "Final 30-day daily balance point forecasts (2023-01-01 to 2023-01-30, EUR)")
+save_result(lo80_df, "04_jan2023_intervals_lo80", "Empirical 80% lower prediction bounds (2023-01-01 to 2023-01-30, EUR)")
+save_result(hi80_df, "04_jan2023_intervals_hi80", "Empirical 80% upper prediction bounds (2023-01-01 to 2023-01-30, EUR)")
+save_result(lo95_df, "04_jan2023_intervals_lo95", "Empirical 95% lower prediction bounds (2023-01-01 to 2023-01-30, EUR)")
+save_result(hi95_df, "04_jan2023_intervals_hi95", "Empirical 95% upper prediction bounds (2023-01-01 to 2023-01-30, EUR)")
+save_result(risk_summary, "04_jan2023_account_risk_summary", "Per-account Jan 2023 forecast summary, segment, payday anchor, and overdraft risk")
+save_result(diag_jan23["drained_df"], "04_jan2023_drained_accounts", "Accounts flagged as drained and stopped at 2022-12-31", index=False)
+
+index_table = pd.DataFrame(saved_files)
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+index_table.to_csv(RESULTS_DIR / "00_index.csv", index=False)
+display(index_table)
+print(f"Total production notebook runtime: {(time.time() - t_start) / 60:.2f} min")
+
+# %% [markdown]
+# ## 8. Business Recommendations, Limitations, and Future Work
+#
+# ### 8.1 Operational Deployment Recommendations
+#
+# 1. **Risk Management (Dual Point + Overdraft-Probability Layer):** Deploy the point forecasts for percentage-error
+#    planning alongside the empirical `P(overdraft 30d)` risk tier (`moderate >= 25%`, `high >= 50%`) and the `80%`
+#    lower prediction bound (`04_jan2023_account_risk_summary.csv`). This pairing detects `100%` of near-zero overdraft
+#    episodes on out-of-sample testing rather than masking low-balance volatility behind conservative `€0` point
+#    predictions, while holding frozen balances for drained-and-stopped accounts (`152`, `328`) and flagging rapid
+#    pass-through spikes for compliance review.
+# 2. **Proactive & Personalised Customer Service:** Anchor proactive liquidity nudges, credit-buffer offers, and savings
+#    prompts around each customer's inferred payday settlement date (`bday_end`, `bday_start`, `dom_next`, or `dom_prev`)
+#    and July/December subsidy flags — reaching `271/500` accounts (`54.2%`) ahead of foreseeable month-start outflows.
+# 3. **Client Financial Planning Tools:** Present interactive mobile cash-flow charts pairing expected payday-aligned or
+#    SARIMAX trajectories with asymmetric 80% and 95% empirical uncertainty fans (`04_jan2023_intervals_*`), avoiding
+#    misleading symmetric Gaussian intervals around skewed and heavy-tailed balances.
+#
+# ### 8.2 Limitations and Future Work
+#
+# - **Full-scale 10,000-account evaluation & dormant validation:** Only `1` account fell into the `dormant` segment on
+#   the 500-account sample (`0` tuning account-folds). Re-running this notebook with `DATA_PATH` pointed to the
+#   10,000-account evaluation dataset provides statistical power to audit dormant persistence empirically and stress-test
+#   execution runtime (`~1.2 min` per 500 accounts).
+# - **Transaction-level & counterparty metadata:** Daily closing balances suffice to detect pass-through reversals,
+#   drained accounts, and sustained overdrafts, but `6` of `14` compliance typologies (structured smurfing across channels,
+#   mule networks, anomalous merchants) require gross credit/debit timestamps and counterparty identifiers.
+# - **Slow-drain ramp detector & variance-stabilising transformations:** PELT `l1` step detection captures abrupt drains
+#   (`152`, `328`) cleanly, whereas gradual linear ramps toward zero remain harder to separate from normal spending.
+#   Evaluating slow-ramp slope detectors, `asinh` variance-stabilising LightGBM targets, and euro-optimised model weights
+#   (`CV 0.3 + all-positive LightGBM` with `level_change` features) are natural extensions if operational priorities shift
+#   from MAPE toward absolute euro precision.

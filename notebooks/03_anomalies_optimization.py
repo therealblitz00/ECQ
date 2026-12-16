@@ -77,7 +77,7 @@ N_BOOT = 1000               # account-level bootstrap replicates
 RANDOM_STATE = 42
 READ_RESERVED = True        # read the reserved final fold once, in section 8.3, after all tuning decisions are locked
 RUN_MARGIN_SENSITIVITY = False  # section 4.1: repeat the penalty calibration with breakpoints on every day (20-60 min)
-RUN_T23_TSFRESH = True      # section 7.3.4: re-test automatic time-series features under the €1 offset
+RUN_T23_TSFRESH = False     # section 7.3.4: re-test automatic time-series features under the €1 offset (already confirmed on medium; keep False on 10k)
 
 PROJECT_ROOT = next(d for d in [Path.cwd(), *Path.cwd().parents] if (d / "requirements.txt").exists())
 RESULTS_DIR = PROJECT_ROOT / "data" / "sprint3"
@@ -1799,8 +1799,7 @@ plot_cases(d_last[d_last.kind == "drained, still active"].sort_values("size_eur"
 
 # %%
 if 152 in bal.index:
-    raw152 = pd.read_csv(resolve_path(DATA_PATH)).set_index("ACCOUNT_ID").loc[152]
-    raw152.index = pd.to_datetime(raw152.index)
+    raw152 = raw.loc[152]
     check = pd.DataFrame({"file as given": raw152.loc["2022-07-31":"2022-08-10"],
                           "after the calendar repair": bal.loc[152, "2022-07-31":"2022-08-10"]}).round(0)
     print("Account 152 around the change of calendar (until 6 August each column holds the previous day's close):")

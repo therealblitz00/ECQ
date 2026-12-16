@@ -1,0 +1,6 @@
+strategy,flagged_accounts,overdraft_precision_pct,overdraft_recall_pct,overdraft_accuracy_pct
+Point forecast < 0 EUR (final pipeline),19,94.7,20.0,63.1
+Naive last balance < 0 EUR,41,97.6,44.4,74.2
+Empirical P(overdraft 30d) >= 0.25,193,46.6,100.0,48.0
+Empirical P(overdraft 30d) >= 0.50,19,94.7,20.0,63.1
+Empirical lower 80% bound < 0 EUR,198,45.5,100.0,45.5

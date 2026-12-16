@@ -1,0 +1,12 @@
+file,description,rows,columns
+04_validation_summary.csv,Final pipeline verification: 4-fold tuning mean and untouched reserved fold,4,10
+04_segment_audit.csv,Segment counts and dormant-cohort metrics across historical cuts,5,9
+04_empirical_interval_coverage.csv,Empirical 80%/95% prediction-interval coverage on the untouched reserved fold,4,6
+04_overdraft_risk_evaluation.csv,Overdraft alert recall and precision on near-zero accounts (reserved fold),5,5
+04_jan2023_point_forecasts.csv,"Final 30-day daily balance point forecasts (2023-01-01 to 2023-01-30, EUR)",500,30
+04_jan2023_intervals_lo80.csv,"Empirical 80% lower prediction bounds (2023-01-01 to 2023-01-30, EUR)",500,30
+04_jan2023_intervals_hi80.csv,"Empirical 80% upper prediction bounds (2023-01-01 to 2023-01-30, EUR)",500,30
+04_jan2023_intervals_lo95.csv,"Empirical 95% lower prediction bounds (2023-01-01 to 2023-01-30, EUR)",500,30
+04_jan2023_intervals_hi95.csv,"Empirical 95% upper prediction bounds (2023-01-01 to 2023-01-30, EUR)",500,30
+04_jan2023_account_risk_summary.csv,"Per-account Jan 2023 forecast summary, segment, payday anchor, and overdraft risk",500,12
+04_jan2023_drained_accounts.csv,Accounts flagged as drained and stopped at 2022-12-31,2,7

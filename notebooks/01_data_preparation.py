@@ -245,12 +245,14 @@ plt.tight_layout(); plt.show()
 # to Friday and stay still at weekends.
 #
 # The most natural explanation is that, in the first period, the balance written under day *D* is the closing balance
-# of the day before. Monday's transactions then appear on Tuesday's column and Friday's on Saturday's, which is exactly
-# the pattern we see. In August 2022 the convention switches to the closing balance of the same day.
+# of the day before. A pension paid on the 8th therefore appeared in the column of the 9th, a salary paid on 31 March
+# appeared on 1 April, and Friday's transactions appeared on Saturday's column, which is exactly the pattern we see.
+# In August 2022 the convention switches to the closing balance of the same day.
 #
-# This matters a lot. The 30 days we have to forecast follow the new convention, but 85% of our history follows the old
-# one. Left as it is, any model would learn a weekly rhythm shifted by one day. Before acting on this explanation we
-# looked for more evidence and for the exact moment of the switch.
+# This matters a lot. The 30 days we have to forecast follow the new same-day convention, whereas 85% of our history
+# follows the old one. Left as it is, any model would learn a weekly and monthly rhythm shifted by one day, placing
+# salaries and pensions on the wrong dates. Before acting on this explanation we looked for more evidence and for the
+# exact moment of the switch.
 
 # %%
 # (a) Holidays: if label D = close of D-1, activity should drop on labels that FOLLOW a holiday (old convention).
@@ -341,13 +343,16 @@ plt.ylabel("share"); plt.tight_layout(); plt.show()
 # %% [markdown]
 # ## 4. What a typical account looks like
 #
-# With a calendar we can trust, we can describe the accounts themselves. They differ so much in size that a single
-# average would hide almost everything, so we describe each account separately and then look at how those descriptions
-# are spread across accounts. We treat the level of the balance and its daily changes separately, since they behave
-# very differently. For the levels we keep only descriptions that stay meaningful when a series wanders: the median, the
-# extremes and the share of negative balances. A mean, a standard deviation, a skewness or a kurtosis of the levels
-# would depend on the period we happen to look at, because a balance that behaves like a random walk has no stable
-# average to estimate. Those four moments are therefore computed on the daily changes, which are stationary.
+# With a calendar we can trust, we can describe the accounts themselves. They differ so much in size that pooling them
+# into a single average would hide almost everything, so we describe each account separately — computing one summary per
+# account before looking at how those summaries are spread across the portfolio. We also treat the level of the balance
+# (the euro amount sitting in the account at each day's close) separately from how much it changes from one day to the
+# next, since they behave very differently. For the levels we keep only descriptions of the observed period that stay
+# informative even when a series wanders: the median, the extremes and the share of negative balances. A mean, a
+# standard deviation, a skewness or a kurtosis of the levels would depend heavily on the period we happen to inspect,
+# because balances wander from one day to the next without a fixed long-run mean (as sections 8, 10 and D18 confirm
+# formally). Those four moments are therefore computed on the daily changes, which settle around zero and pass
+# stationarity checks in section 10.
 
 # %%
 B = bal.to_numpy()

@@ -1,0 +1,6 @@
+cut,fold_start,dormant_accounts,near_zero,stable_positive,volatile_positive,drained_override,dormant_MAPE_official,dormant_MAE_EUR
+2021-12-31,2022-01-01,0,203,76,221,0,,
+2022-09-02,2022-09-03,0,203,84,213,1,,
+2022-10-02,2022-10-03,0,202,82,216,1,,
+2022-11-01,2022-11-02,0,199,81,220,1,,
+2022-12-01,2022-12-02,0,198,82,220,2,,

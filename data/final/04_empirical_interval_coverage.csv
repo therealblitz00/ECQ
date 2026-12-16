@@ -1,5 +1,5 @@
 scope,accounts,coverage_80_pct,coverage_95_pct,median_width_80_EUR,median_width_95_EUR
-All accounts,500,75.85,94.39,1296.44,3829.13
-near-zero / overdraft,198,74.19,93.32,758.9,2128.6
-stable positive,82,74.31,92.2,2499.84,7080.91
-volatile positive,220,77.91,96.18,1841.08,5058.04
+All accounts,500,74.74,93.75,1236.33,3642.66
+near-zero / overdraft,198,73.27,92.86,745.51,2118.55
+stable positive,82,71.46,90.69,2471.35,7312.9
+volatile positive,220,77.29,95.68,1834.09,4761.76

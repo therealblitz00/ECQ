@@ -631,16 +631,16 @@ Sem estes itens a entrega final fica incompleta face ao plano e ao enunciado:
 | **A4** | **Notebook de Produção (`large` ~10 000 contas) + Previsões Jan 2023** | `notebooks/04_final_forecasts.ipynb` (`data/final/`) | **Pronto e validado em `medium`** (paridade exata `558.91%` / `77.22%`, `500×30` exportado); falta apenas mudar `DATA_PATH` para `large-dataset.csv` no ThinkStation PGX e auditar `dormant`. |
 | **A5** | Apresentação e visuais finais (incluindo leitura de negócio `T22`) | Slides / `reports/` | Explicar claramente o ganho em MAPE, o compromisso com euros (`MASE`) e a recomendação de alertas de descoberto em paralelo. |
 
-### Fase B — Melhorias Opcionais de Alto Retorno (escolher 1–2 se sobrar tempo antes de `17/12`)
-Têm baixo risco de implementação, usam infraestruturas já existentes no projeto e resolvem fragilidades medidas nos CSVs:
+### Fase B — Melhorias Opcionais de Alto Retorno (Concluídas e avaliadas em `case-study-iii-phase-draft`)
+Implementadas em `notebooks/drafts/04_phase_b_experiments.py` (`data/phase_b/`) contra a V1 (`558.91%` tuning / `77.22%` reservado):
 
-| ID | Iniciativa | Problema que Resolve | Esforço | Critério de Aceitação (Regra 12) |
-| :---: | :--- | :--- | :---: | :--- |
-| **B1** | ***Soft-gating* contínuo entre `SARIMAX` e `LightGBM`** | Elimina o salto de MAE em Dezembro (`€1 429.9 → €2 561.2`) causado pelo corte rígido `CV = 0.3`. | Baixo–Médio (1 dia) | Melhorar MAE sem piorar MAPE oficial/mediana nos 4 folds de ajuste. |
-| **B2** | **Transformação `asinh(B / s)` no `LightGBM`** | `D19` já provou redução de assimetria (`1.422 → 0.474`); reduz peso extremo de contas grandes. | Baixo (0.5 dia) | Ganhar ≥3/4 folds vs `base` em MAPE oficial ou reduzir MAE em euros mantendo MAPE. |
-| **B3** | **Detetor de drenagens graduais (*ramps*)** | PELT `l1` falha esvaziamentos lentos em rampa (contas `204`, `349`). | Baixo (0.5 dia) | Teste Mann–Kendall / inclinação Theil–Sen para reporte de risco/anomalias (ou override). |
-| **B4** | **Re-indexação em dias úteis bancários + *forward-fill* ao fim de semana** | `0%` atividade ao fim de semana distorce lags (`lag 7` ≠ `5` dias úteis). | Médio (1–1.5 dias) | Comparar `SARIMAX` e `LightGBM` apenas em dias úteis nos 4 folds de ajuste. |
-| **B5** | **Causalidade estrita de `T5` dentro de `near_forecast_clean`** | Limpar `B[:, :e]` antes de fatiar `e-60`/`e-30` vê a escala até `e` na calibração interna. | Muito Baixo (1h) | Calcular `detect_reverting_spikes` separado em `B[:, :ie]` para cada janela interna. |
+| ID | Iniciativa | Problema que Resolve | Resultado Quantificado (4 Folds Tuning + Reservado) | Critério de Aceitação (Regra 12) |
+| :---: | :--- | :--- | :--- | :--- |
+| **B1** | ***Soft-gating* contínuo entre `SARIMAX` e `LightGBM`** | Testar suavização contínua na fronteira `CV = 0.3`. | `SARIMAX↔vo LGB`: `+0.08 p.p.` (`2/4`, `CI [-0.49, +0.75]`); `allpos`: `+0.61 p.p.` (`1/4`), MAE **`-€216.3`** (`MASE 1.042`). | **REJEITADO** no MAPE oficial (alternativa em euros documentada). |
+| **B2** | **Transformação `asinh(B / s)` no `LightGBM`** | Comprimir caudas extremas sem perder sinal perto de zero. | `dev`: `-0.06 p.p.` (`CI [-0.32, +0.19]`, `+€139` MAE); `abs`: `-1.46 p.p.` (`CI [-3.48, +0.16]`, mediana `+1.88 p.p.`, reservado `73.13%` / MAE `€3,201`). | **REJEITADO** (IC cruza 0 / piora mediana ou MAE). |
+| **B3** | **Detetor de drenagens graduais (*Mann–Kendall + Theil–Sen*)** | Captar esvaziamentos em rampa falhados pelo PELT (`204`, `349`, `408`). | Deteta `15` contas a `2022-12-31`; *overrides* pioram MAPE (`+0.44` a `+4.52 p.p.`, `0–1/4` folds). | **REJEITADO** para previsão; **INTEGRADO exclusivamente na tabela de risco** (`04_jan2023_slow_drain_accounts.csv`). |
+| **B4** | **Re-indexação em dias úteis bancários (`B4_all` + *ffill*)** | Eliminar diluição de lags nos fins de semana (`0%` atividade). | **`555.93%` (`-2.98 p.p.`, `CI [-6.64, -0.13]`, `3/4` folds)**, mediana **`65.61%` (`-4.09 p.p.`)**, `>=€100` **`51.70%` (`-1.88 p.p.`)**, MAE **`€2,758.59` (`-€91.0`)**; reservado **`75.55%`** / mediana **`65.42%`**. | **ACEITE EM TODAS AS MÉTRICAS** — promovido a `notebooks/04_final_forecasts.py`. |
+| **B5** | **Causalidade estrita de `T5` nas janelas internas** | Remover qualquer fuga de escala entre `e-60`/`e-30` e `e`. | Paridade exata **`0.000 p.p.`** nos 4 folds e no reservado. | **ACEITE** (rigor causal) — promovido a `notebooks/04_final_forecasts.py`. |
 
 ### Fase C — Evolução Pós-Projeto / Arquitetura Bancária (para o Relatório Final)
 Iniciativas de maior fôlego que requerem novo ciclo de modelação ou dados transacionais adicionais:
@@ -654,15 +654,15 @@ Iniciativas de maior fôlego que requerem novo ciclo de modelação ou dados tra
 
 ### Tabela-Resumo para Decisão Rápida da Equipa
 
-| ID | Iniciativa | Fase | Esforço | Impacto esperado (MAPE / Negócio) | Decisão da Equipa |
+| ID | Iniciativa | Fase | Esforço | Impacto verificado (MAPE / Negócio) | Estado / Decisão |
 | :---: | :--- | :---: | :---: | :--- | :---: |
-| **A1–A5** | Sincronização, `T14`, `T25`, `10k` Jan 2023, Slides | **A (Obrigatória)** | Obrigatório | Entrega completa, sem contradições e escalável | `[x] Fazer já` |
-| **B5** | Causalidade estrita `T5` nas janelas internas | **B (Opcional)** | ~1 hora | Rigor metodológico absoluto sem risco | `[ ] A decidir` |
-| **B1** | *Soft-gating* `SARIMAX ↔ LightGBM` | **B (Opcional)** | ~1 dia | Reduz risco de salto de MAE na fronteira `CV` | `[ ] A decidir` |
-| **B2** | `LightGBM` sobre `asinh(B / s)` | **B (Opcional)** | ~0.5 dia | Estabiliza caudas e equilíbrio MAPE vs Euros | `[ ] A decidir` |
-| **B3** | Detetor de drenagens lentas (*ramps*) | **B (Opcional)** | ~0.5 dia | Fecha lacuna aberta nas anomalias (`204`, `349`) | `[ ] A decidir` |
-| **B4** | Modelação só em dias úteis bancários | **B (Opcional)** | ~1–1.5 dias | Lags mais limpos (~21 passos vs 30) | `[ ] A decidir` |
-| **C1–C6** | *Hurdle* $\Delta B_t$, *Student-t*, `TFT`/`Chronos`, `BOCPD`, `GNN` | **C (Futuro)** | Longo prazo | Arquitetura bancária de produção pós-projeto | `[x] Documentar` |
+| **A1–A5** | Sincronização, `T14`, `T25`, `10k` Jan 2023, Slides | **A (Obrigatória)** | Obrigatório | Código/notebooks/previsões `medium` fechados (`A2`/`A5` em aula/slides + `10k` se lançado) | `[x] Técnico pronto` |
+| **B5** | Causalidade estrita `T5` nas janelas internas | **B (Opcional)** | ~1 hora | Paridade exata (`0.000 p.p.`) + rigor causal absoluto | `[x] Promovido (`04_final`)` |
+| **B4** | Modelação só em dias úteis bancários (`B4_all`) | **B (Opcional)** | Concluído | **`-2.98 p.p.` MAPE, `-4.09 p.p.` mediana, `-€91` MAE** (`3/4` folds + reservado `75.55%`) | `[x] Promovido (`04_final`)` |
+| **B3** | Detetor de drenagens lentas (*Mann–Kendall + Theil–Sen*) | **B (Opcional)** | Concluído | `15` alertas a `2022-12-31` (`204`, `349`, `408`); overrides rejeitados | `[x] Só tabela de risco` |
+| **B2** | `LightGBM` sobre `asinh(B / s)` | **B (Opcional)** | Concluído | Rejeitado pela Regra 12 (`dev -0.06` / `abs` piora mediana `+1.88`) | `[x] Testado & Rejeitado` |
+| **B1** | *Soft-gating* `SARIMAX ↔ LightGBM` | **B (Opcional)** | Concluído | Rejeitado no MAPE oficial (`all-pos` corta `-€216` MAE como alternativa em euros) | `[x] Testado & Rejeitado` |
+| **C1–C6** | *Hurdle* $\Delta B_t$, *Student-t*, `TFT`/`Chronos`, `BOCPD`, `GNN` | **C (Futuro)** | Longo prazo | Arquitetura bancária de produção pós-projeto | `[x] Documentado (§8.2)` |
 
 ### 4 Perguntas Rápidas para Fechar na Reunião da Equipa
 1. **Avaliação (`€224`):** após confirmar na aula se a métrica final valoriza apenas MAPE ou também Euros, queremos submeter apenas o campeão oficial (`+ T5 + T24 + CV 0.3`) ou destacar lado a lado a alternativa em Euros (`+ CV 0.3 + all-positive LightGBM`, MAE `€2 626`)?

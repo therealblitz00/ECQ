@@ -1,0 +1,16 @@
+ACCOUNT_ID,cut_date,segment_at_cut,start_level_eur,end_level_eur,last_balance_eur,drop_pct,kendall_tau,p_value,theil_sen_slope_eur_day,applied_to_point_forecast
+270,2022-12-31,near-zero / overdraft,1107.06,-1515.2,-1515.2,236.9,-0.794,0.0,-40.31,False
+271,2022-12-31,volatile positive,671.43,-280.19,-249.06,141.7,-0.548,0.0,-9.76,False
+188,2022-12-31,near-zero / overdraft,3167.76,-434.89,-437.48,113.7,-0.78,0.0,-32.94,False
+408,2022-12-31,volatile positive,70792.16,2488.07,21.89,96.5,-0.766,0.0,-808.04,False
+14,2022-12-31,volatile positive,6244.15,862.67,834.8,86.2,-0.713,0.0,-58.08,False
+306,2022-12-31,volatile positive,17132.56,2591.91,2121.84,84.9,-0.992,0.0,-72.59,False
+349,2022-12-31,volatile positive,1354.55,257.13,-178.83,81.0,-0.393,0.0,-14.05,False
+331,2022-12-31,volatile positive,4904.49,1178.91,989.99,76.0,-0.556,0.0,-59.11,False
+16,2022-12-31,volatile positive,1009.56,280.88,220.17,72.2,-0.43,0.0,-11.84,False
+232,2022-12-31,stable positive,7296.04,2238.16,1817.04,69.3,-0.849,0.0,-70.68,False
+243,2022-12-31,volatile positive,11448.54,3574.07,3338.96,68.8,-0.614,0.0,-73.54,False
+57,2022-12-31,volatile positive,1209.86,476.4,365.73,60.6,-0.37,0.0,-10.99,False
+446,2022-12-31,volatile positive,5351.95,2293.64,2283.91,57.1,-0.87,0.0,-41.66,False
+209,2022-12-31,volatile positive,1338.88,605.8,690.39,54.8,-0.409,0.0,-16.04,False
+132,2022-12-31,volatile positive,548.65,268.57,268.57,51.0,-0.774,0.0,-3.87,False

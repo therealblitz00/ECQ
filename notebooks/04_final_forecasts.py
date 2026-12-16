@@ -1623,6 +1623,52 @@ display(od_eval_df)
 save_result(cov_df, "04_empirical_interval_coverage", "Empirical 80%/95% prediction-interval coverage on the untouched reserved fold", index=False)
 save_result(od_eval_df, "04_overdraft_risk_evaluation", "Overdraft alert recall and precision on near-zero accounts (reserved fold)", index=False)
 
+# Benchmark comparison & overdraft detection visual (reserved fold)
+res_nv_all = nv_df[(nv_df.window == "Reserved fold") & (nv_df.version == "all accounts")].iloc[0]
+res_nv_wo = nv_df[(nv_df.window == "Reserved fold") & (nv_df.version == "without largest contributor")].iloc[0]
+res_fn_all = val_df[(val_df.window == "Reserved fold") & (val_df.version == "all accounts")].iloc[0]
+res_fn_wo = val_df[(val_df.window == "Reserved fold") & (val_df.version == "without largest contributor")].iloc[0]
+
+fig, axes = plt.subplots(1, 2, figsize=(15.0, 4.5))
+m_labels = ["Official MAPE", "MAPE (excl. top)", "Median MAPE", "MAPE |A|>=EUR 100"]
+nv_vals = [float(res_nv_all["MAPE (official)"]), float(res_nv_wo["MAPE (official)"]), float(res_nv_all["median per-account MAPE"]), float(res_nv_all[M100])]
+fn_vals = [float(res_fn_all["MAPE (official)"]), float(res_fn_wo["MAPE (official)"]), float(res_fn_all["median per-account MAPE"]), float(res_fn_all[M100])]
+x_m = np.arange(len(m_labels))
+b1 = axes[0].bar(x_m - 0.19, nv_vals, width=0.38, color="#9e9e9e", label="Naive (last balance)")
+b2 = axes[0].bar(x_m + 0.19, fn_vals, width=0.38, color="#1f77b4", label="Final business-day pipeline")
+for bars in (b1, b2):
+    for bar in bars:
+        h_v = bar.get_height()
+        axes[0].text(bar.get_x() + bar.get_width() / 2, h_v + 4, f"{h_v:.1f}%", ha="center", va="bottom", fontsize=8)
+axes[0].set_xticks(x_m)
+axes[0].set_xticklabels(m_labels, rotation=10, ha="right")
+axes[0].set(title="Reserved fold (Dec 2022): Baseline vs Final Pipeline", ylabel="percentage error (%)", ylim=(0, max(nv_vals) * 1.15))
+axes[0].legend(frameon=False, loc="upper right", fontsize=8.5)
+axes[0].grid(axis="y", alpha=0.25)
+
+od_plot = od_eval_df[od_eval_df["strategy"] != "Empirical P(overdraft 30d) >= 0.50"].copy()
+od_short = {
+    "Point forecast < 0 EUR (final pipeline)": "Point forecast < 0",
+    "Naive last balance < 0 EUR": "Naive last < 0",
+    "Empirical P(overdraft 30d) >= 0.25": "Empirical P(od) >= 0.25",
+    "Empirical lower 80% bound < 0 EUR": "Lower 80% bound < 0",
+}
+x_o = np.arange(len(od_plot))
+r_bars = axes[1].bar(x_o - 0.19, od_plot["overdraft_recall_pct"], width=0.38, color="#d62728", label="Overdraft recall (%)")
+p_bars = axes[1].bar(x_o + 0.19, od_plot["overdraft_precision_pct"], width=0.38, color="#ff9896", label="Overdraft precision (%)")
+for bars in (r_bars, p_bars):
+    for bar in bars:
+        h_v = bar.get_height()
+        axes[1].text(bar.get_x() + bar.get_width() / 2, h_v + 1.8, f"{h_v:.1f}%", ha="center", va="bottom", fontsize=8)
+axes[1].set_xticks(x_o)
+axes[1].set_xticklabels([od_short[s] for s in od_plot["strategy"]], rotation=12, ha="right")
+axes[1].set(title="Near-zero overdraft detection (Reserved fold)", ylabel="rate (%)", ylim=(0, 118))
+axes[1].legend(frameon=False, loc="upper left", ncol=2, fontsize=8.5)
+axes[1].grid(axis="y", alpha=0.25)
+plt.tight_layout()
+save_figure(fig, "04_model_evolution_and_overdraft_tradeoff")
+plt.show()
+
 # Coverage diagnostic plot
 fig, axes = plt.subplots(1, 2, figsize=(14.5, 4.4))
 h_steps = np.arange(1, HORIZON + 1)
@@ -1632,7 +1678,7 @@ axes[0].plot(h_steps, cov80_h, marker="o", ms=3.5, color="#1f77b4", label="Empir
 axes[0].plot(h_steps, cov95_h, marker="s", ms=3.5, color="#2ca02c", label="Empirical 95%")
 axes[0].axhline(80.0, color="#1f77b4", ls="--", lw=1.0, alpha=0.7)
 axes[0].axhline(95.0, color="#2ca02c", ls="--", lw=1.0, alpha=0.7)
-axes[0].set(title="Reserved-fold coverage by forecast horizon", xlabel="horizon (days)", ylabel="coverage (%)", ylim=(40, 102))
+axes[0].set(title="Reserved-fold coverage by forecast horizon", xlabel="horizon (days)", ylabel="coverage (%)", ylim=(40, 104))
 axes[0].legend(frameon=False)
 axes[0].grid(alpha=0.25)
 
@@ -1643,8 +1689,8 @@ axes[1].axhline(80.0, color="#1f77b4", ls="--", lw=1.0, alpha=0.7)
 axes[1].axhline(95.0, color="#2ca02c", ls="--", lw=1.0, alpha=0.7)
 axes[1].set_xticks(x_c)
 axes[1].set_xticklabels(cov_df["scope"], rotation=14, ha="right")
-axes[1].set(title="Reserved-fold coverage by segment", ylabel="coverage (%)", ylim=(40, 102))
-axes[1].legend(frameon=False)
+axes[1].set(title="Reserved-fold coverage by segment", ylabel="coverage (%)", ylim=(40, 110))
+axes[1].legend(frameon=False, loc="upper center", ncol=2)
 axes[1].grid(axis="y", alpha=0.25)
 plt.tight_layout()
 save_figure(fig, "04_empirical_interval_coverage")
@@ -1689,7 +1735,9 @@ if res_sample:
 # `54.50%` `MAPE (|A| >= €100)` (`72.23%` naive). Non-parametric empirical prediction intervals calibrated strictly on
 # the tuning folds achieve `74.74%` (80% nominal) and `93.75%` (95% nominal) out-of-sample coverage, while flagging
 # accounts with `P(overdraft 30d) >= 0.25` raises near-zero overdraft-episode recall from `21.1%` (point forecast
-# `< €0`) to `100.0%` (`46.6%` precision).
+# `< €0`) to `100.0%` (`46.6%` precision). Note that accounts pinned by the drained-and-stopped override conservatively
+# retain their underlying behavioral segment's normalized empirical error quantiles so upper uncertainty bands reflect
+# reactivation tail risk rather than falsely implying zero variance.
 
 # %% [markdown]
 # ## 6. Final Production Run — January 2023 Forecasts (`2023-01-01` to `2023-01-30`)
@@ -1734,6 +1782,41 @@ if len(slow_drain_df):
 print(f"Total portfolio balance on 2022-12-31: EUR {np.nansum(B[:, -1]):,.2f} -> Mean Jan 2023 forecast total: EUR {F_jan23.sum(axis=0).mean():,.2f}")
 print("Overdraft risk tiers for January 2023:")
 print(pd.Series(od_tier).value_counts().to_string())
+
+# Portfolio liquidity path and operational risk dashboard for January 2023
+fig, axes = plt.subplots(1, 2, figsize=(15.0, 4.4))
+hist60_dates = dates[-60:]
+tot_hist_m = np.nansum(B[:, -60:], axis=0) / 1e6
+tot_fc_m = F_jan23.sum(axis=0) / 1e6
+d8_jan = cal_table.loc["2023-01-01":"2023-01-31"].query("is_day8_rule").index[0]
+
+axes[0].plot(hist60_dates, tot_hist_m, color="#222222", lw=1.6, label="Observed total (last 60d)")
+axes[0].plot(forecast_dates, tot_fc_m, color="#1f77b4", lw=2.0, label="Projected Jan 2023 total")
+axes[0].axvline(last_day, color="grey", ls="--", lw=1.0, label="Cut-off (2022-12-31)")
+axes[0].axvline(d8_jan, color="#2ca02c", ls=":", lw=1.3, label=f"Day-8 pension rule ({d8_jan.date()})")
+axes[0].set(title="Aggregate portfolio daily balance path", ylabel="total portfolio balance (EUR millions)")
+axes[0].tick_params(axis="x", rotation=20)
+axes[0].legend(frameon=False, fontsize=8.5, loc="best")
+axes[0].grid(alpha=0.25)
+
+risk_cats = [
+    ("Low overdraft risk (<25%)", int((od_tier == "low (<25%)").sum()), "#2ca02c"),
+    ("Moderate risk (25-50%)", int((od_tier == "moderate (25-50%)").sum()), "#ff7f0e"),
+    ("High overdraft risk (>=50%)", int((od_tier == "high (>=50%)").sum()), "#d62728"),
+    ("Slow-drain watch (risk only)", int(slow_drain_mask.sum()), "#9467bd"),
+    ("Drained & stopped (override)", int(drained_jan23.sum()), "#8c564b"),
+]
+r_lbls = [c[0] for c in risk_cats][::-1]
+r_cnts = [c[1] for c in risk_cats][::-1]
+r_cols = [c[2] for c in risk_cats][::-1]
+axes[1].barh(r_lbls, r_cnts, color=r_cols)
+for i, v in enumerate(r_cnts):
+    axes[1].text(v + max(r_cnts) * 0.02, i, f"{v} ({100 * v / N_ACC:.1f}%)", va="center", fontsize=8.5)
+axes[1].set(title="January 2023 operational risk classification", xlabel="accounts", xlim=(0, max(r_cnts) * 1.28))
+axes[1].grid(axis="x", alpha=0.25)
+plt.tight_layout()
+save_figure(fig, "04_jan2023_portfolio_risk_dashboard")
+plt.show()
 
 # Visualise 4 representative client accounts (capped sample for 10,000-account scalability)
 sample_pick = []
@@ -1836,7 +1919,7 @@ print(f"Total production notebook runtime: {(time.time() - t_start) / 60:.2f} mi
 #    managers to gradual balance runoff alongside step-drained accounts (`152`, `328`).
 # 2. **Proactive & Personalised Customer Service:** Anchor proactive liquidity nudges, credit-buffer offers, and savings
 #    prompts around each customer's inferred payday settlement date (`bday_end`, `bday_start`, `dom_next`, or `dom_prev`)
-#    and July/December subsidy flags — reaching `271/500` accounts (`54.2%`) ahead of foreseeable month-start outflows.
+#    and July/December subsidy flags — reaching `281/500` accounts (`56.2%`) ahead of foreseeable month-start outflows.
 # 3. **Client Financial Planning Tools:** Present interactive mobile cash-flow charts pairing expected payday-aligned or
 #    business-day SARIMAX trajectories with asymmetric 80% and 95% empirical uncertainty fans (`04_jan2023_intervals_*`),
 #    avoiding misleading symmetric Gaussian intervals around skewed and heavy-tailed balances.
